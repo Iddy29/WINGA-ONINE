@@ -1,33 +1,5 @@
 export const config = { runtime: 'edge' }
 
-const API_KEY = 'AIzaSyANWodzlGTb1S7FrbG5aTbYeca6E-gxeSk'
-const RTDB = 'https://tweve-stream-default-rtdb.firebaseio.com'
-
-let cachedToken = null
-let cachedAt = 0
-
-async function getFirebaseToken() {
-  if (cachedToken && Date.now() - cachedAt < 3600000) return cachedToken
-
-  const signUp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ returnSecureToken: true }),
-  })
-  const auth = await signUp.json()
-  const idToken = auth.idToken
-
-  const tokenResp = await fetch(`${RTDB}/token.json?auth=${idToken}`)
-  if (tokenResp.ok) {
-    const data = await tokenResp.json()
-    cachedToken = typeof data === 'string' ? data : data?.token || data?.value || ''
-    cachedAt = Date.now()
-    return cachedToken
-  }
-
-  return ''
-}
-
 export default async function handler(req) {
   const url = new URL(req.url)
   const target = url.searchParams.get('url')
@@ -47,7 +19,7 @@ export default async function handler(req) {
     })
 
     if (!resp.ok) {
-      return new Response(`Stream error: ${resp.status}`, { status: resp.status })
+      return new Response(null, { status: resp.status })
     }
 
     const ct = resp.headers.get('content-type') || ''
@@ -55,22 +27,27 @@ export default async function handler(req) {
 
     if (isPlaylist) {
       let text = await resp.text()
-      
-      text = text.replace(/https?:\/\/[^\s#,]+/g, (m) => {
-        if (m.includes('/api/proxy')) return m
-        return `${proxyBase}${encodeURIComponent(m)}`
+      const lines = text.split('\n')
+      const rewritten = lines.map(line => {
+        const trimmed = line.trim()
+        if (!trimmed || trimmed.startsWith('#')) return line
+        
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+          if (trimmed.includes('/api/proxy')) return line
+          return `${proxyBase}${encodeURIComponent(trimmed)}`
+        }
+        
+        const fullUrl = trimmed.startsWith('/') 
+          ? new URL(trimmed.substring(1), target).href
+          : new URL(trimmed, target).href
+        return `${proxyBase}${encodeURIComponent(fullUrl)}`
       })
       
-      text = text.replace(/^(?!#)(?!https?:)([^\s]+)$/gm, (m) => {
-        const full = m.startsWith('/') ? targetBase + m.substring(1) : targetBase + m
-        return `${proxyBase}${encodeURIComponent(full)}`
-      })
-      
-      return new Response(text, {
+      return new Response(rewritten.join('\n'), {
         headers: {
           'Content-Type': 'application/vnd.apple.mpegurl',
           'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, max-age=30',
+          'Cache-Control': 'public, max-age=5',
         },
       })
     }
@@ -81,11 +58,10 @@ export default async function handler(req) {
       headers: {
         'Content-Type': ct || 'application/octet-stream',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=60',
+        'Cache-Control': 'public, max-age=30',
       },
     })
   } catch (e) {
-    console.error('Proxy error:', e)
-    return new Response(`Proxy error: ${e.message || e}`, { status: 502 })
+    return new Response(null, { status: 502 })
   }
 }

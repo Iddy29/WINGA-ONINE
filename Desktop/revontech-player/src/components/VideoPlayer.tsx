@@ -148,6 +148,7 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           controls
           autoPlay
           playsInline
+          crossOrigin="anonymous"
         />
       </div>
     </div>

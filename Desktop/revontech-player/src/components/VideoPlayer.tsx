@@ -1,22 +1,10 @@
-// BUILD: 2026-06-17-NO-PROXY-DIRECT-STREAM
 import { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import type { Channel } from '../lib/types'
-import { getCdnToken } from '../lib/api'
 
 interface Props {
   channel: Channel
   onBack: () => void
-}
-
-function resolveStreamUrl(url: string, token: string, useProxy: boolean): string {
-  if (useProxy) {
-    const encoded = encodeURIComponent(url)
-    return `/api/proxy?url=${encoded}`
-  }
-  if (!token) return url
-  const sep = url.includes('?') ? '&' : '?'
-  return `${url}${sep}cdntoken=${token}`
 }
 
 export default function VideoPlayer({ channel, onBack }: Props) {
@@ -24,7 +12,6 @@ export default function VideoPlayer({ channel, onBack }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const hlsRef = useRef<Hls | null>(null)
-  const shakaRef = useRef<any>(null)
 
   useEffect(() => {
     const video = videoRef.current
@@ -36,28 +23,22 @@ export default function VideoPlayer({ channel, onBack }: Props) {
       setLoading(true)
       setError(null)
 
-      const token = await getCdnToken()
-      if (cancelled) return
-
       const isHls = channel.linkType === 'HLS' || channel.streamUrl.endsWith('.m3u8') || channel.streamUrl.endsWith('.m3u')
       const isDash = channel.linkType === 'DASH' || channel.linkType === 'DRM' || channel.streamUrl.endsWith('.mpd')
 
-      const useProxy = true
-      const streamUrl = `/api/proxy?url=${encodeURIComponent(channel.streamUrl)}`
+      const proxyUrl = `/api/proxy?url=${encodeURIComponent(channel.streamUrl)}`
 
       if (isHls) {
         if (Hls.isSupported()) {
           const hls = new Hls({
             enableWorker: true,
-            lowLatencyMode: true,
+            lowLatencyMode: false,
             backBufferLength: 90,
-            xhrSetup: (xhr, url) => {
-              xhr.setRequestHeader('Origin', 'https://revontechtv.online')
-              xhr.setRequestHeader('Referer', 'https://revontechtv.online/')
-            },
+            maxBufferLength: 30,
+            maxMaxBufferLength: 60,
           })
           hlsRef.current = hls
-          hls.loadSource(streamUrl)
+          hls.loadSource(proxyUrl)
           hls.attachMedia(v)
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
             if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
@@ -69,7 +50,7 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             }
           })
         } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-          v.src = streamUrl
+          v.src = proxyUrl
           v.addEventListener('loadedmetadata', () => {
             if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
           }, { once: true })
@@ -82,7 +63,6 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           const shakaMod: any = await import('shaka-player/dist/shaka-player.compiled.js')
           if (cancelled) return
           const shaka = shakaMod.default || shakaMod
-          shakaRef.current = shaka
           shaka.polyfill.installAll()
           if (!shaka.Player.isBrowserSupported()) {
             setError('DASH/DRM playback not supported in this browser')
@@ -102,21 +82,16 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             })
           }
 
-          await player.load(streamUrl)
+          await player.load(proxyUrl)
           if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
         } catch (e: any) {
           if (!cancelled) {
-            const msg = e.message || String(e)
-            if (msg.includes('1001') || msg.includes('403') || msg.includes('Token')) {
-              setError('DRM channels require Vercel deployment. The CDN is IP-restricted to Vercel edge. Deploy to Vercel for DRM playback. HLS channels work locally.')
-            } else {
-              setError(`DASH load error: ${msg}`)
-            }
+            setError(`DRM error: ${e.message || e}`)
             setLoading(false)
           }
         }
       } else {
-        v.src = streamUrl
+        v.src = proxyUrl
         v.addEventListener('loadedmetadata', () => {
           if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
         }, { once: true })
@@ -130,9 +105,6 @@ export default function VideoPlayer({ channel, onBack }: Props) {
       if (hlsRef.current) {
         hlsRef.current.destroy()
         hlsRef.current = null
-      }
-      if (shakaRef.current) {
-        shakaRef.current = null
       }
     }
   }, [channel])
@@ -176,7 +148,6 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           controls
           autoPlay
           playsInline
-          crossOrigin="anonymous"
         />
       </div>
     </div>

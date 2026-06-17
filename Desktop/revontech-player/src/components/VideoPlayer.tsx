@@ -39,11 +39,11 @@ export default function VideoPlayer({ channel, onBack }: Props) {
       const token = await getCdnToken()
       if (cancelled) return
 
-      const isHls = channel.linkType === 'HLS' || channel.streamUrl.endsWith('.m3u8') || channel.streamUrl.endsWith('.m3u') || channel.streamUrl.endsWith('.ts')
+      const isHls = channel.linkType === 'HLS' || channel.streamUrl.endsWith('.m3u8') || channel.streamUrl.endsWith('.m3u')
       const isDash = channel.linkType === 'DASH' || channel.linkType === 'DRM' || channel.streamUrl.endsWith('.mpd')
 
-      const useProxy = false
-      const streamUrl = channel.streamUrl
+      const useProxy = true
+      const streamUrl = `/api/proxy?url=${encodeURIComponent(channel.streamUrl)}`
 
       if (isHls) {
         if (Hls.isSupported()) {

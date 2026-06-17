@@ -33,14 +33,11 @@ export default async function handler(req: Request): Promise<Response> {
   const target = url.searchParams.get('url')
   if (!target) return new Response('Missing url param', { status: 400 })
 
-  const cdnToken = await getFirebaseToken()
-  const fetchUrl = cdnToken ? `${target}${target.includes('?') ? '&' : '?'}cdntoken=${cdnToken}` : target
-
   const targetBase = target.substring(0, target.lastIndexOf('/') + 1)
   const proxyBase = `${url.origin}/api/proxy?url=`
 
   try {
-    const resp = await fetch(fetchUrl, {
+    const resp = await fetch(target, {
       headers: {
         'Origin': 'https://revontechtv.online',
         'Referer': 'https://revontechtv.online/',
@@ -49,38 +46,49 @@ export default async function handler(req: Request): Promise<Response> {
       redirect: 'follow',
     })
 
-    const ct = resp.headers.get('content-type') || 'application/octet-stream'
+    if (!resp.ok) {
+      return new Response(`Stream error: ${resp.status}`, { status: resp.status })
+    }
+
+    const ct = resp.headers.get('content-type') || ''
     const isPlaylist = ct.includes('mpegurl') || ct.includes('vnd.apple') || target.endsWith('.m3u8') || target.endsWith('.m3u')
 
     if (isPlaylist) {
       let text = await resp.text()
-      text = text.replace(/^(https?:\/\/[^\s#]+)/gm, (m: string) => {
+      
+      // Rewrite absolute URLs
+      text = text.replace(/https?:\/\/[^\s#,]+/g, (m: string) => {
         if (m.includes('/api/proxy')) return m
         return `${proxyBase}${encodeURIComponent(m)}`
       })
-      text = text.replace(/^(?!#)(?!https?:\/\/)(?!\/api\/proxy)([^\s]+)$/gm, (m: string) => {
-        if (m.includes('/api/proxy')) return m
-        return `${proxyBase}${encodeURIComponent(targetBase + m)}`
+      
+      // Rewrite relative URLs
+      text = text.replace(/^(?!#)(?!https?:)([^\s]+)$/gm, (m: string) => {
+        const full = m.startsWith('/') ? targetBase + m.substring(1) : targetBase + m
+        return `${proxyBase}${encodeURIComponent(full)}`
       })
+      
       return new Response(text, {
         headers: {
-          'Content-Type': ct,
+          'Content-Type': 'application/vnd.apple.mpegurl',
           'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, max-age=5',
+          'Cache-Control': 'public, max-age=30',
         },
       })
     }
 
+    // For TS segments and other binary data
     const body = await resp.arrayBuffer()
     return new Response(body, {
       status: resp.status,
       headers: {
-        'Content-Type': ct,
+        'Content-Type': ct || 'application/octet-stream',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=10',
+        'Cache-Control': 'public, max-age=60',
       },
     })
   } catch (e: any) {
+    console.error('Proxy error:', e)
     return new Response(`Proxy error: ${e.message || e}`, { status: 502 })
   }
 }

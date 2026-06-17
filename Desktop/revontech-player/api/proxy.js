@@ -3,10 +3,10 @@ export const config = { runtime: 'edge' }
 const API_KEY = 'AIzaSyANWodzlGTb1S7FrbG5aTbYeca6E-gxeSk'
 const RTDB = 'https://tweve-stream-default-rtdb.firebaseio.com'
 
-let cachedToken: string | null = null
+let cachedToken = null
 let cachedAt = 0
 
-async function getFirebaseToken(): Promise<string> {
+async function getFirebaseToken() {
   if (cachedToken && Date.now() - cachedAt < 3600000) return cachedToken
 
   const signUp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`, {
@@ -14,12 +14,12 @@ async function getFirebaseToken(): Promise<string> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ returnSecureToken: true }),
   })
-  const auth = await signUp.json() as any
+  const auth = await signUp.json()
   const idToken = auth.idToken
 
   const tokenResp = await fetch(`${RTDB}/token.json?auth=${idToken}`)
   if (tokenResp.ok) {
-    const data = await tokenResp.json() as any
+    const data = await tokenResp.json()
     cachedToken = typeof data === 'string' ? data : data?.token || data?.value || ''
     cachedAt = Date.now()
     return cachedToken
@@ -28,7 +28,7 @@ async function getFirebaseToken(): Promise<string> {
   return ''
 }
 
-export default async function handler(req: Request): Promise<Response> {
+export default async function handler(req) {
   const url = new URL(req.url)
   const target = url.searchParams.get('url')
   if (!target) return new Response('Missing url param', { status: 400 })
@@ -56,14 +56,12 @@ export default async function handler(req: Request): Promise<Response> {
     if (isPlaylist) {
       let text = await resp.text()
       
-      // Rewrite absolute URLs
-      text = text.replace(/https?:\/\/[^\s#,]+/g, (m: string) => {
+      text = text.replace(/https?:\/\/[^\s#,]+/g, (m) => {
         if (m.includes('/api/proxy')) return m
         return `${proxyBase}${encodeURIComponent(m)}`
       })
       
-      // Rewrite relative URLs
-      text = text.replace(/^(?!#)(?!https?:)([^\s]+)$/gm, (m: string) => {
+      text = text.replace(/^(?!#)(?!https?:)([^\s]+)$/gm, (m) => {
         const full = m.startsWith('/') ? targetBase + m.substring(1) : targetBase + m
         return `${proxyBase}${encodeURIComponent(full)}`
       })
@@ -77,7 +75,6 @@ export default async function handler(req: Request): Promise<Response> {
       })
     }
 
-    // For TS segments and other binary data
     const body = await resp.arrayBuffer()
     return new Response(body, {
       status: resp.status,
@@ -87,7 +84,7 @@ export default async function handler(req: Request): Promise<Response> {
         'Cache-Control': 'public, max-age=60',
       },
     })
-  } catch (e: any) {
+  } catch (e) {
     console.error('Proxy error:', e)
     return new Response(`Proxy error: ${e.message || e}`, { status: 502 })
   }

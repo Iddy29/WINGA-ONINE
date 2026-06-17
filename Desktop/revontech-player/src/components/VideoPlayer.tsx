@@ -51,6 +51,10 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             enableWorker: true,
             lowLatencyMode: true,
             backBufferLength: 90,
+            xhrSetup: (xhr, url) => {
+              xhr.setRequestHeader('Origin', 'https://revontechtv.online')
+              xhr.setRequestHeader('Referer', 'https://revontechtv.online/')
+            },
           })
           hlsRef.current = hls
           hls.loadSource(streamUrl)

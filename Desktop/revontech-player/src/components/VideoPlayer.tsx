@@ -1,3 +1,4 @@
+// BUILD: 2026-06-17-NO-PROXY-DIRECT-STREAM
 import { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import type { Channel } from '../lib/types'

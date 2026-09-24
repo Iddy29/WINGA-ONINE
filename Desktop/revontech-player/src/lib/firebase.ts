@@ -80,8 +80,6 @@ export async function deleteChannel(id: string): Promise<void> {
   await remove(ref(db, `channels/${id}`))
 }
 
-const FALLBACK_JWT = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJleHAiOjE3Nzc4NDUwMjgsInNpcCI6IjMuMTcyLjUuNDcifQ.snuae7n7AChoZmOaWPh-Pd4RdyC40ZGkbyXi5rmyu1smaFnKHwSaAC4jx_dWPx-06Ed8wEwe7CqvoukqgV_NmA'
-
 export async function getCdnToken(): Promise<string> {
   try {
     const db = await getFirebaseDb()
@@ -89,10 +87,18 @@ export async function getCdnToken(): Promise<string> {
     const snap = await get(ref(db, 'token'))
     if (snap.exists()) {
       const val = snap.val()
-      return typeof val === 'string' ? val : val?.token || val?.value || FALLBACK_JWT
+      const token = typeof val === 'string' ? val : val?.token || val?.value
+      if (token) return token
     }
   } catch {}
-  return FALLBACK_JWT
+  try {
+    const r = await fetch('/api/token', { cache: 'no-store' })
+    if (r.ok) {
+      const data = await r.json()
+      if (data && data.token) return data.token
+    }
+  } catch {}
+  return ''
 }
 
 export async function seedChannels(channels: Omit<Channel, 'id' | 'createdAt'>[]): Promise<void> {

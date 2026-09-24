@@ -5,8 +5,12 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "/api/:path*"
+      "source": "/api/proxy/(.*)",
+      "destination": "/api/proxy"
+    },
+    {
+      "source": "/api/token",
+      "destination": "/api/token"
     },
     {
       "source": "/(.*)",

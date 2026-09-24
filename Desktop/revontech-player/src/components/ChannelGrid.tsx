@@ -25,11 +25,8 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
         <div className="max-w-7xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-black tracking-tight">
-              <span className="text-red-500">REVON</span>TECH TV
+              <span className="text-red-500">KI</span>TONGA TV
             </h1>
-            <a href="/admin" className="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg transition-colors">
-              Admin
-            </a>
           </div>
           <div className="flex gap-3">
             <input
@@ -66,14 +63,14 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
             <p className="text-sm mt-1">Try a different search or category</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 auto-rows-fr">
             {filtered.map((ch) => (
               <button
                 key={ch.id}
                 onClick={() => onPlay(ch)}
-                className="group bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden hover:border-red-500/50 transition-all hover:scale-[1.02] text-left"
+                className="group h-full flex flex-col bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden hover:border-red-500/50 transition-all hover:scale-[1.02] text-left"
               >
-                <div className="aspect-video bg-gray-800 relative overflow-hidden">
+                <div className="aspect-video bg-gray-800 relative overflow-hidden shrink-0">
                   {ch.iconUrl ? (
                     <img
                       src={ch.iconUrl}
@@ -92,20 +89,16 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21"/></svg>
                     </div>
                   </div>
-                  {ch.linkType === 'DRM' && (
-                    <span className="absolute top-2 right-2 bg-yellow-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                      DRM
-                    </span>
-                  )}
+
                   {ch.requiresPayment && (
                     <span className="absolute top-2 left-2 bg-red-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
                       PREMIUM
                     </span>
                   )}
                 </div>
-                <div className="p-3">
-                  <p className="text-sm font-bold truncate">{ch.name}</p>
-                  <p className="text-[11px] text-gray-500 mt-0.5">{ch.category}</p>
+                <div className="p-3 flex-1 flex flex-col justify-center">
+                  <p className="text-sm font-bold line-clamp-2 leading-tight">{ch.name}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5 truncate">{ch.category}</p>
                 </div>
               </button>
             ))}

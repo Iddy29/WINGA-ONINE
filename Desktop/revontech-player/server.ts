@@ -130,7 +130,11 @@ app.get('/api/proxy', async (req, res) => {
 })
 
 app.get('/api/token', (_req, res) => {
-  res.json({ token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJleHAiOjE3Nzc4NDUwMjgsInNpcCI6IjMuMTcyLjUuNDcifQ.snuae7n7AChoZmOaWPh-Pd4RdyC40ZGkbyXi5rmyu1smaFnKHwSaAC4jx_dWPx-06Ed8wEwe7CqvoukqgV_NmA' })
+  const token = process.env.CDN_TOKEN || ''
+  if (!token) {
+    return res.status(503).json({ error: 'CDN_TOKEN not configured on server' })
+  }
+  res.json({ token })
 })
 
 app.listen(PORT, () => {

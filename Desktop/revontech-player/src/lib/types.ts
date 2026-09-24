@@ -25,8 +25,6 @@ export const CATEGORIES = [
   'General',
   'Wild',
   'FREE CHANNELS',
-  'Habari',
-  'Adult',
 ] as const
 
 export const LINK_TYPES = ['HLS', 'DASH', 'DRM'] as const

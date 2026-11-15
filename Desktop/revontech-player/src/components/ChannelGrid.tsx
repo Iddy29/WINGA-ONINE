@@ -1,109 +1,190 @@
 import { useState } from 'react'
+import {
+  Baby,
+  ChevronRight,
+  Clapperboard,
+  Compass,
+  Film,
+  Flame,
+  Music2,
+  Newspaper,
+  Play,
+  Radio,
+  Search,
+  Tv2,
+  Trophy,
+} from 'lucide-react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES } from '../lib/types'
+import HeroStage from './HeroStage'
 
 interface Props {
   channels: Channel[]
   onPlay: (channel: Channel) => void
 }
 
+const categoryIcons: Record<string, typeof Tv2> = {
+  All: Compass,
+  Sport: Trophy,
+  Movie: Film,
+  Music: Music2,
+  News: Newspaper,
+  Kids: Baby,
+  Religion: Flame,
+  General: Tv2,
+  Wild: Flame,
+  'FREE CHANNELS': Radio,
+}
+
 export default function ChannelGrid({ channels, onPlay }: Props) {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
 
-  const categories = ['All', ...CATEGORIES.filter((c) => channels.some((ch) => ch.category === c))]
-
-  const filtered = channels.filter((ch) => {
-    const matchSearch = ch.name.toLowerCase().includes(search.toLowerCase())
-    const matchCat = selectedCategory === 'All' || ch.category === selectedCategory
-    return matchSearch && matchCat && ch.isActive && ch.visibleOnWebsite !== false
+  const categories = ['All', ...CATEGORIES.filter((category) =>
+    channels.some((channel) => channel.category === category),
+  )]
+  const availableChannels = channels.filter(
+    (channel) => channel.isActive && channel.visibleOnWebsite !== false,
+  )
+  const filtered = availableChannels.filter((channel) => {
+    const matchesSearch = channel.name.toLowerCase().includes(search.trim().toLowerCase())
+    const matchesCategory = selectedCategory === 'All' || channel.category === selectedCategory
+    return matchesSearch && matchesCategory
   })
+  const featured = availableChannels.find((channel) => channel.category === 'Sport') ?? availableChannels[0]
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
-      <header className="sticky top-0 z-40 bg-gray-950/95 backdrop-blur border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-black tracking-tight">
-              <span className="text-red-500">KI</span>TONGA TV
-            </h1>
-          </div>
-          <div className="flex gap-3">
+    <div className="tv-app">
+      <header className="site-header">
+        <div className="header-inner">
+          <a className="brand" href="/" aria-label="Kitonga TV home">
+            <span className="brand-mark"><Tv2 size={21} strokeWidth={2.4} /></span>
+            <span className="brand-name">KITONGA<span>TV</span></span>
+          </a>
+          <label className="search-box">
+            <Search size={17} aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Search channels..."
+              type="search"
+              placeholder="Find your next favorite channel"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-red-500/50 placeholder-gray-500"
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search channels"
             />
-          </div>
-          <div className="flex gap-2 mt-3 overflow-x-auto pb-1 scrollbar-none">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                  selectedCategory === cat
-                    ? 'bg-red-600 text-white'
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+            <span className="search-shortcut">LIVE TV</span>
+          </label>
+          <div className="header-live"><span className="live-dot" /> Your screen, your world</div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
-        {filtered.length === 0 ? (
-          <div className="text-center py-20 text-gray-500">
-            <div className="text-4xl mb-3">📺</div>
-            <p className="text-lg font-semibold">No channels found</p>
-            <p className="text-sm mt-1">Try a different search or category</p>
+      <main className="page-content">
+        <HeroStage channels={availableChannels}>
+          <div className="welcome-row">
+            <div>
+              <p className="eyebrow"><Radio size={15} aria-hidden="true" /> All your favorites, in one place</p>
+              <h1 id="welcome-title">A little more <span>entertainment.</span></h1>
+              <p>Catch the latest action, stories and sounds — pick a channel and settle in.</p>
+            </div>
+            <div className="channel-count"><strong>{availableChannels.length}</strong><span>channels to explore</span></div>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 auto-rows-fr">
-            {filtered.map((ch) => (
-              <button
-                key={ch.id}
-                onClick={() => onPlay(ch)}
-                className="group h-full flex flex-col bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden hover:border-red-500/50 transition-all hover:scale-[1.02] text-left"
-              >
-                <div className="aspect-video bg-gray-800 relative overflow-hidden shrink-0">
-                  {ch.iconUrl ? (
-                    <img
-                      src={ch.iconUrl}
-                      alt={ch.name}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                      loading="lazy"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none'
-                      }}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-gray-600 text-4xl">📺</div>
-                  )}
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-red-600/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity scale-75 group-hover:scale-100">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21"/></svg>
-                    </div>
-                  </div>
+        </HeroStage>
 
-                  {ch.requiresPayment && (
-                    <span className="absolute top-2 left-2 bg-red-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                      PREMIUM
-                    </span>
-                  )}
-                </div>
-                <div className="p-3 flex-1 flex flex-col justify-center">
-                  <p className="text-sm font-bold line-clamp-2 leading-tight">{ch.name}</p>
-                  <p className="text-[11px] text-gray-500 mt-0.5 truncate">{ch.category}</p>
-                </div>
+        {featured && !search && selectedCategory === 'All' && (
+          <section className="featured-card" aria-label="Featured channel">
+            <div className="featured-backdrop" style={featured.iconUrl ? { backgroundImage: `url(${JSON.stringify(featured.iconUrl).slice(1, -1)})` } : undefined} />
+            <div className="featured-shade" />
+            <div className="featured-content">
+              <div className="featured-label"><span className="live-dot" /> ON AIR NOW <span className="label-divider">/</span> EDITOR&apos;S PICK</div>
+              <span className="featured-category">{featured.category} · FEATURED CHANNEL</span>
+              <h2>{featured.name}</h2>
+              <p>Make yourself at home. Your next great watch is just one click away.</p>
+              <button className="watch-button" onClick={() => onPlay(featured)}>
+                <Play size={17} fill="currentColor" /> Watch channel
               </button>
-            ))}
-          </div>
+            </div>
+            <div className="featured-art" aria-hidden="true">
+              {featured.iconUrl ? <img src={featured.iconUrl} alt="" /> : <Tv2 size={64} />}
+              <span><span className="live-dot" /> ON AIR</span>
+            </div>
+            <div className="featured-number" aria-hidden="true">01</div>
+          </section>
         )}
+
+        <section className="browse-section" aria-label="Browse channels">
+          <div className="browse-heading">
+            <div>
+              <span className="section-kicker">THE GOOD STUFF</span>
+              <h2>{selectedCategory === 'All' ? 'Explore channels' : selectedCategory}</h2>
+            </div>
+            <span className="results-count">{filtered.length} CHANNEL{filtered.length === 1 ? '' : 'S'}</span>
+          </div>
+
+          <nav className="category-list" aria-label="Channel categories">
+            {categories.map((category) => {
+              const CategoryIcon = categoryIcons[category] ?? Clapperboard
+              const selected = selectedCategory === category
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setSelectedCategory(category)}
+                  className={`category-button${selected ? ' is-selected' : ''}`}
+                  aria-pressed={selected}
+                >
+                  <CategoryIcon size={16} strokeWidth={1.9} />
+                  {category === 'All' ? 'For you' : category}
+                </button>
+              )
+            })}
+          </nav>
+
+          {filtered.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-icon"><Search size={24} /></span>
+              <h3>No channels found</h3>
+              <p>Try another search or choose a different category.</p>
+              <button type="button" onClick={() => { setSearch(''); setSelectedCategory('All') }}>Show all channels</button>
+            </div>
+          ) : (
+            <div className="channel-grid">
+              {filtered.map((channel, index) => (
+                <button
+                  key={channel.id ?? channel.name}
+                  type="button"
+                  onClick={() => onPlay(channel)}
+                  className="channel-card"
+                  aria-label={`Watch ${channel.name}, ${channel.category}${channel.requiresPayment ? ', premium' : ''}`}
+                >
+                  <span className="channel-art">
+                    {channel.iconUrl ? (
+                      <img
+                        src={channel.iconUrl}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => { event.currentTarget.style.visibility = 'hidden' }}
+                      />
+                    ) : <Tv2 size={31} strokeWidth={1.4} />}
+                    <span className="card-play"><Play size={16} fill="currentColor" /></span>
+                    {channel.requiresPayment && <span className="premium-tag">PREMIUM</span>}
+                    <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
+                  </span>
+                  <span className="channel-info">
+                    <span className="channel-title">{channel.name}</span>
+                    <span className="channel-subtitle"><span className="live-dot" />{channel.category}<ChevronRight className="card-arrow" size={15} /></span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <footer className="site-footer">
+          <a className="brand footer-brand" href="/" aria-label="Kitonga TV home">
+            <span className="brand-mark"><Tv2 size={18} strokeWidth={2.4} /></span>
+            <span className="brand-name">KITONGA<span>TV</span></span>
+          </a>
+          <span>Good entertainment, right at home.</span>
+          <a className="admin-link" href="/admin">Admin <ChevronRight size={13} /></a>
+        </footer>
       </main>
     </div>
   )

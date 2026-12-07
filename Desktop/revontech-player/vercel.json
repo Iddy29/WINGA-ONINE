@@ -13,6 +13,14 @@
       "destination": "/api/token"
     },
     {
+      "source": "/api/subscriptions/(.*)",
+      "destination": "/api/subscriptions/$1"
+    },
+    {
+      "source": "/api/webhooks/(.*)",
+      "destination": "/api/webhooks/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

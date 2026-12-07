@@ -4,7 +4,7 @@ import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
 import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE, CLVER_DEFAULT_KEY } from '../lib/clver'
 import type { ClverCatalog, ClverChannel } from '../lib/clver'
-import { fetchAdminAccounts } from '../lib/account'
+import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription } from '../lib/account'
 import type { AdminAccount } from '../lib/account'
 import { getAdminPass } from '../lib/auth'
 
@@ -31,6 +31,10 @@ export default function AdminPanel({ onLogout }: Props) {
   const [accountsError, setAccountsError] = useState('')
   const [accountsFilter, setAccountsFilter] = useState<'all' | 'paid' | 'active'>('all')
   const [accountStats, setAccountStats] = useState({ total: 0, paid: 0, active: 0 })
+  const [activationPlans, setActivationPlans] = useState<Record<string, 'day' | 'week' | 'month'>>({})
+  const [activatingEmail, setActivatingEmail] = useState('')
+  const [activationMsg, setActivationMsg] = useState('')
+  const [activationError, setActivationError] = useState('')
   const [apiKey, setApiKeyState] = useState(getClverKey())
   const [apiCatalog, setApiCatalog] = useState<ClverCatalog | null>(null)
   const [apiLoading, setApiLoading] = useState(false)
@@ -77,6 +81,39 @@ export default function AdminPanel({ onLogout }: Props) {
       setAccountsError(e instanceof Error ? e.message : String(e))
     } finally {
       setAccountsLoading(false)
+    }
+  }
+
+  async function handleActivate(email: string) {
+    const plan = activationPlans[email] || 'week'
+    if (!confirm(`Activate ${PLAN_LABELS[plan]} subscription for ${email}?`)) return
+    setActivatingEmail(email)
+    setActivationMsg('')
+    setActivationError('')
+    try {
+      await adminActivateSubscription(getAdminPass(), email, plan)
+      setActivationMsg(`Activated ${PLAN_LABELS[plan]} for ${email}`)
+      await loadAccounts()
+    } catch (e) {
+      setActivationError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setActivatingEmail('')
+    }
+  }
+
+  async function handleDeactivate(email: string) {
+    if (!confirm(`Deactivate the subscription for ${email}?`)) return
+    setActivatingEmail(email)
+    setActivationMsg('')
+    setActivationError('')
+    try {
+      await adminDeactivateSubscription(getAdminPass(), email)
+      setActivationMsg(`Deactivated subscription for ${email}`)
+      await loadAccounts()
+    } catch (e) {
+      setActivationError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setActivatingEmail('')
     }
   }
 
@@ -622,6 +659,12 @@ export default function AdminPanel({ onLogout }: Props) {
               {accountsError && (
                 <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-red-300">{accountsError}</div>
               )}
+              {activationMsg && (
+                <div className="bg-green-900/30 border border-green-700/60 rounded-xl p-3 mb-4 text-sm text-green-300">{activationMsg}</div>
+              )}
+              {activationError && (
+                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-red-300">{activationError}</div>
+              )}
 
               {accountsLoading ? (
                 <div className="text-center py-10 text-gray-500 text-sm">Loading accounts...</div>
@@ -629,35 +672,68 @@ export default function AdminPanel({ onLogout }: Props) {
                 <div className="text-center py-10 text-gray-500 text-sm">No accounts to show.</div>
               ) : (
                 <div className="space-y-2">
-                  {filteredAccounts.map((account) => (
-                    <div key={account.uid} className="bg-gray-800/60 border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-bold truncate">{account.email}</p>
-                          {account.subscription && (
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${account.active ? 'bg-green-600/30 text-green-400' : 'bg-red-600/30 text-red-400'}`}>
-                              {account.active ? 'ACTIVE' : 'EXPIRED'}
-                            </span>
+                  {filteredAccounts.map((account) => {
+                    const selectedPlan = activationPlans[account.email] || 'week'
+                    return (
+                      <div key={account.uid} className="bg-gray-800/60 border border-gray-800 rounded-xl">
+                        <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-bold truncate">{account.email}</p>
+                              {account.subscription && (
+                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${account.active ? 'bg-green-600/30 text-green-400' : 'bg-red-600/30 text-red-400'}`}>
+                                  {account.active ? 'ACTIVE' : 'EXPIRED'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-500 mt-0.5">
+                              {account.name ? `${account.name} · ` : ''}Joined {new Date(account.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                          {account.subscription ? (
+                            <div className="sm:text-right text-[11px] text-gray-400 flex-shrink-0">
+                              <p className="text-sm font-bold text-white">
+                                {PLAN_LABELS[account.subscription.plan] || account.subscription.plan} · TZS {account.subscription.amount.toLocaleString()}
+                              </p>
+                              <p>{account.subscription.phone || 'No phone'}</p>
+                              <p>Expires {new Date(account.subscription.expiresAt).toLocaleString()}</p>
+                              <p className="text-[10px] font-mono text-gray-600 truncate">{account.subscription.orderId}</p>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-600 flex-shrink-0">No subscription</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-0.5">
-                          {account.name ? `${account.name} · ` : ''}Joined {new Date(account.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      {account.subscription ? (
-                        <div className="sm:text-right text-[11px] text-gray-400 flex-shrink-0">
-                          <p className="text-sm font-bold text-white">
-                            {PLAN_LABELS[account.subscription.plan] || account.subscription.plan} · TZS {account.subscription.amount.toLocaleString()}
-                          </p>
-                          <p>{account.subscription.phone || 'No phone'}</p>
-                          <p>Expires {new Date(account.subscription.expiresAt).toLocaleString()}</p>
-                          <p className="text-[10px] font-mono text-gray-600 truncate">{account.subscription.orderId}</p>
+                        <div className="px-4 pb-4 pt-3 border-t border-gray-800/70 flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-semibold text-gray-500">Manual activation</span>
+                          <select
+                            value={selectedPlan}
+                            onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
+                            className="bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-red-500/50"
+                          >
+                            <option value="day">1 Day · TZS 1,000</option>
+                            <option value="week">1 Week · TZS 3,000</option>
+                            <option value="month">1 Month · TZS 5,000</option>
+                          </select>
+                          <button
+                            onClick={() => handleActivate(account.email)}
+                            disabled={activatingEmail === account.email}
+                            className="px-3 py-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 rounded-lg text-xs font-semibold transition-colors"
+                          >
+                            {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : 'Activate'}
+                          </button>
+                          {account.subscription && (
+                            <button
+                              onClick={() => handleDeactivate(account.email)}
+                              disabled={activatingEmail === account.email}
+                              className="px-3 py-1.5 bg-red-900/40 hover:bg-red-900/60 disabled:opacity-60 text-red-300 rounded-lg text-xs font-semibold transition-colors"
+                            >
+                              Deactivate
+                            </button>
+                          )}
                         </div>
-                      ) : (
-                        <span className="text-xs text-gray-600 flex-shrink-0">No subscription</span>
-                      )}
-                    </div>
-                  ))}
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>

@@ -35,6 +35,12 @@ export interface PublicUser {
   createdAt: number
 }
 
+export const SUBSCRIPTION_PLANS: Record<string, { amount: number; days: number; label: string }> = {
+  day: { amount: 1000, days: 1, label: '1 Day' },
+  week: { amount: 3000, days: 7, label: '1 Week' },
+  month: { amount: 5000, days: 30, label: '1 Month' },
+}
+
 function blobToken(): string {
   const token = process.env.BLOB_READ_WRITE_TOKEN
   if (!token) throw new Error('Storage is not configured (BLOB_READ_WRITE_TOKEN)')
@@ -177,6 +183,44 @@ export async function getSubscription(email: string): Promise<AccountSubscriptio
 
 export async function saveSubscription(email: string, sub: AccountSubscription): Promise<void> {
   await writeJson(subPath(normalizeEmail(email)), { ...sub, email: normalizeEmail(email) })
+}
+
+export async function activateSubscriptionForEmail(
+  email: string,
+  options: { plan: string; amount: number; days: number; phone?: string },
+): Promise<AccountSubscription> {
+  const normalized = normalizeEmail(email)
+  const user = await getUser(normalized)
+  if (!user) throw new Error('Account not found')
+
+  const existing = await getSubscription(normalized)
+  const now = Date.now()
+  const base = existing && existing.expiresAt > now ? existing.expiresAt : now
+  const subscription: AccountSubscription = {
+    email: normalized,
+    plan: options.plan,
+    phone: options.phone || existing?.phone || '',
+    orderId: `admin_${now}_${crypto.randomBytes(3).toString('hex')}`,
+    amount: options.amount,
+    startedAt: existing?.startedAt || now,
+    expiresAt: base + options.days * 86400000,
+    status: 'SUCCESS',
+    updatedAt: now,
+  }
+  await saveSubscription(normalized, subscription)
+  return subscription
+}
+
+export async function deactivateSubscription(email: string): Promise<void> {
+  const normalized = normalizeEmail(email)
+  const existing = await getSubscription(normalized)
+  if (!existing) return
+  await saveSubscription(normalized, {
+    ...existing,
+    expiresAt: Date.now(),
+    status: 'CANCELLED',
+    updatedAt: Date.now(),
+  })
 }
 
 export async function saveOrder(orderId: string, order: Record<string, unknown>): Promise<void> {

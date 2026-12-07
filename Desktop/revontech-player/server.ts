@@ -5,7 +5,7 @@ import crypto from 'crypto'
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts } from './api/_lib/auth'
+import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription } from './api/_lib/auth'
 
 for (const file of ['.env.local', '.env']) {
   try {
@@ -216,6 +216,34 @@ app.get('/api/admin/accounts', async (req: any, res: any) => {
     })
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message || 'Could not load accounts' })
+  }
+})
+
+app.post('/api/admin/subscription', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+
+  const email = String(req.body?.email || '').trim().toLowerCase()
+  if (!email) return res.status(400).json({ ok: false, error: 'Missing account email' })
+
+  try {
+    if (String(req.body?.action || 'activate') === 'deactivate') {
+      await deactivateSubscription(email)
+      return res.json({ ok: true, deactivated: true })
+    }
+    const planId = String(req.body?.plan || 'week')
+    const plan = SUBSCRIPTION_PLANS[planId]
+    if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
+    const subscription = await activateSubscriptionForEmail(email, {
+      plan: planId,
+      amount: plan.amount,
+      days: plan.days,
+      phone: String(req.body?.phone || ''),
+    })
+    res.json({ ok: true, subscription })
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: e?.message || 'Could not update subscription' })
   }
 })
 

@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import ChannelGrid from './components/ChannelGrid'
 import VideoPlayer from './components/VideoPlayer'
 import AdminPanel from './components/AdminPanel'
+import SubscriptionModal from './components/SubscriptionModal'
 import type { Channel } from './lib/types'
 import { getChannels } from './lib/api'
+import { isSubscribed, getSubscription, subscriptionDaysLeft } from './lib/subscription'
 import { isLoggedIn, login, createSession, logout } from './lib/auth'
 
 export default function App() {
@@ -15,6 +17,10 @@ export default function App() {
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
   const [loginError, setLoginError] = useState('')
+  const [subscribed, setSubscribed] = useState(isSubscribed())
+  const [showSubscribe, setShowSubscribe] = useState(false)
+  const [pendingChannel, setPendingChannel] = useState<Channel | null>(null)
+  const subscription = subscribed ? getSubscription() : null
 
   useEffect(() => {
     if (window.location.pathname === '/admin') {
@@ -42,6 +48,24 @@ export default function App() {
       setLoginError('')
     } else {
       setLoginError('Invalid username or password')
+    }
+  }
+
+  function handlePlay(channel: Channel) {
+    if (channel.requiresPayment && !isSubscribed()) {
+      setPendingChannel(channel)
+      setShowSubscribe(true)
+      return
+    }
+    setActiveChannel(channel)
+  }
+
+  function handleCloseSubscribe() {
+    setShowSubscribe(false)
+    const channel = pendingChannel
+    setPendingChannel(null)
+    if (channel && isSubscribed()) {
+      setActiveChannel(channel)
     }
   }
 
@@ -110,5 +134,21 @@ export default function App() {
     )
   }
 
-  return <ChannelGrid channels={channels} onPlay={setActiveChannel} />
+  return (
+    <>
+      <ChannelGrid channels={channels} onPlay={handlePlay} />
+      <button
+        onClick={() => { setPendingChannel(null); setShowSubscribe(true) }}
+        className="fixed bottom-5 right-5 z-40 rounded-full border border-red-500/40 bg-gray-950/90 px-4 py-2.5 text-xs font-bold text-white shadow-xl backdrop-blur transition-colors hover:bg-red-600"
+      >
+        {subscription ? `Premium · ${subscriptionDaysLeft(subscription)}d left` : 'Subscribe'}
+      </button>
+      <SubscriptionModal
+        open={showSubscribe}
+        onClose={handleCloseSubscribe}
+        onSubscribed={() => setSubscribed(true)}
+        channelName={pendingChannel?.name}
+      />
+    </>
+  )
 }

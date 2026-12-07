@@ -1,4 +1,5 @@
 import type { Channel } from './types'
+import { fetchClverChannels, clverToChannel } from './clver'
 
 const RTDB_URL = 'https://tweve-stream-default-rtdb.firebaseio.com'
 const FIRESTORE_URL = 'https://firestore.googleapis.com/v1/projects/revontech-6c62d/databases/(default)/documents/tokens'
@@ -248,24 +249,68 @@ const EMBEDDED: Channel[] = [
   { id: "sonypix", name: "Sony Pix", category: "General", linkType: "HLS", streamUrl: "http://ffg.gogo8k.me/play/live.php?mac=00:1A:79:CC:C6:DC&stream=441205&extension=ts&play_token=IdSmSRA2Rw", iconUrl: "https://files.catbox.moe/i2dcrs.png", drmKid: "", drmKey: "", isActive: true, requiresPayment: false, order: 83, visibleOnWebsite: true, hidden: false, createdAt: Date.now() },
 ]
 
+let apiChannelCache: Channel[] | null = null
+let apiChannelCacheTime = 0
+
 export async function getChannels(): Promise<Channel[]> {
+  const now = Date.now()
+  if (apiChannelCache && now - apiChannelCacheTime < 60000) return apiChannelCache
+
+  try {
+    const catalog = await fetchClverChannels()
+    if (catalog.ok && catalog.channels.length > 0) {
+      apiChannelCache = catalog.channels.map((channel, index) => ({
+        ...clverToChannel(channel, index + 1),
+        id: `clver_${channel.id}`,
+        createdAt: now,
+      }))
+      apiChannelCacheTime = now
+      return apiChannelCache
+    }
+  } catch {
+    // API unavailable — fall back to the embedded list
+  }
+
   return EMBEDDED
 }
 
 export async function addChannel(channel: Omit<Channel, 'id' | 'createdAt'>): Promise<Channel> {
   const ch = { ...channel, id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, createdAt: Date.now() }
   EMBEDDED.push(ch as Channel)
+  if (apiChannelCache) {
+    apiChannelCache = [ch as Channel, ...apiChannelCache]
+    apiChannelCacheTime = Date.now()
+  }
   return ch as Channel
 }
 
 export async function updateChannel(id: string, channel: Partial<Channel>): Promise<Channel> {
   const idx = EMBEDDED.findIndex((c) => c.id === id)
-  if (idx === -1) throw new Error('Not found')
-  EMBEDDED[idx] = { ...EMBEDDED[idx], ...channel }
-  return EMBEDDED[idx]
+  if (idx !== -1) {
+    EMBEDDED[idx] = { ...EMBEDDED[idx], ...channel }
+    if (apiChannelCache) {
+      const cacheIdx = apiChannelCache.findIndex((c) => c.id === id)
+      if (cacheIdx !== -1) apiChannelCache[cacheIdx] = { ...apiChannelCache[cacheIdx], ...channel, id }
+    }
+    return EMBEDDED[idx]
+  }
+
+  if (apiChannelCache) {
+    const cacheIdx = apiChannelCache.findIndex((c) => c.id === id)
+    if (cacheIdx !== -1) {
+      apiChannelCache[cacheIdx] = { ...apiChannelCache[cacheIdx], ...channel, id }
+      apiChannelCacheTime = Date.now()
+      return apiChannelCache[cacheIdx]
+    }
+  }
+
+  throw new Error('Not found')
 }
 
 export async function deleteChannel(id: string): Promise<void> {
   const idx = EMBEDDED.findIndex((c) => c.id === id)
   if (idx !== -1) EMBEDDED.splice(idx, 1)
+  if (apiChannelCache) {
+    apiChannelCache = apiChannelCache.filter((c) => c.id !== id)
+  }
 }

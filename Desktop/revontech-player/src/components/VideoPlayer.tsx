@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
 import type { Channel } from '../lib/types'
 import { getCdnToken, needsCdnToken, isIpRestricted, isCorsAllowed, startTokenRefresh, isTokenExpired, onTokenUpdate } from '../lib/api'
+import { isClverEndpoint, resolveClverStream } from '../lib/clver'
 
 function toBase64Url(str: string): string {
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -67,21 +68,54 @@ export default function VideoPlayer({ channel, onBack }: Props) {
       setQualityLevels([])
       setCurrentQuality(-1)
 
-      const isDash = channel.linkType === 'DASH' || channel.linkType === 'DRM' || channel.streamUrl.endsWith('.mpd')
+      let streamUrl = channel.streamUrl
+      let linkType: Channel['linkType'] = channel.linkType
+      let drmKid = channel.drmKid
+      let drmKey = channel.drmKey
+      let drmScheme: string | null = null
+      let drmLicenseUrl: string | null = null
+      const fromApi = isClverEndpoint(channel.streamUrl)
+
+      if (fromApi) {
+        try {
+          const resolved = await resolveClverStream(channel.streamUrl)
+          const stream = resolved.stream!
+          streamUrl = stream.playback_url
+          linkType = stream.type === 'hls' || streamUrl.includes('.m3u8') ? 'HLS' : 'DASH'
+          drmScheme = stream.drm_scheme ?? null
+          drmLicenseUrl = stream.drm_license_url ?? null
+          if (stream.clearkey) {
+            drmKid = stream.clearkey.kid
+            drmKey = stream.clearkey.key
+          }
+        } catch (e) {
+          if (!cancelled) {
+            setError(`API stream error: ${e instanceof Error ? e.message : String(e)}`)
+            setLoading(false)
+          }
+          return
+        }
+      }
+
+      if (cancelled) return
+
+      const isDash = linkType === 'DASH' || linkType === 'DRM' || streamUrl.endsWith('.mpd')
       const isHls = !isDash
-      const ipRestricted = isIpRestricted(channel.streamUrl)
-      const corsAllowed = isCorsAllowed(channel.streamUrl)
+      const ipRestricted = isIpRestricted(streamUrl)
+      const corsAllowed = isCorsAllowed(streamUrl)
 
       if (isHls) {
-        const cdntoken = needsCdnToken(channel.streamUrl) ? await getCdnToken() : ''
-        let streamUrl: string
+        const cdntoken = needsCdnToken(streamUrl) ? await getCdnToken() : ''
+        let playUrl: string
 
-        if (corsAllowed && cdntoken) {
-          streamUrl = channel.streamUrl + (channel.streamUrl.includes('?') ? '&' : '?') + 'cdntoken=' + cdntoken
+        if (fromApi) {
+          playUrl = streamUrl
+        } else if (corsAllowed && cdntoken) {
+          playUrl = streamUrl + (streamUrl.includes('?') ? '&' : '?') + 'cdntoken=' + cdntoken
         } else if (ipRestricted && cdntoken) {
-          streamUrl = channel.streamUrl + (channel.streamUrl.includes('?') ? '&' : '?') + 'cdntoken=' + cdntoken
+          playUrl = streamUrl + (streamUrl.includes('?') ? '&' : '?') + 'cdntoken=' + cdntoken
         } else {
-          streamUrl = proxyUrl(channel.streamUrl, cdntoken)
+          playUrl = proxyUrl(streamUrl, cdntoken)
         }
 
         if (Hls.isSupported()) {
@@ -110,7 +144,7 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             },
           })
           hlsRef.current = hls
-          hls.loadSource(streamUrl)
+          hls.loadSource(playUrl)
           hls.attachMedia(v)
 
           hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
@@ -142,7 +176,7 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             }
           })
         } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-          v.src = streamUrl
+          v.src = playUrl
           v.addEventListener('loadedmetadata', () => {
             if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
           }, { once: true })
@@ -166,13 +200,22 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           playerRef.current = player
           await player.attach(v)
 
-          const cdntoken = needsCdnToken(channel.streamUrl) ? await getCdnToken() : ''
+          const cdntoken = needsCdnToken(streamUrl) ? await getCdnToken() : ''
 
-          if (channel.drmKid && channel.drmKey) {
+          if ((drmScheme === 'widevine' || linkType === 'DRM') && drmLicenseUrl) {
+            player.configure({
+              drm: {
+                servers: {
+                  'com.widevine.alpha': drmLicenseUrl,
+                },
+                preferredKeySystems: ['com.widevine.alpha'],
+              },
+            })
+          } else if (drmKid && drmKey) {
             player.configure({
               drm: {
                 clearKeys: {
-                  [channel.drmKid]: channel.drmKey,
+                  [drmKid]: drmKey,
                 },
                 preferredKeySystems: ['org.w3.clearkey'],
               },
@@ -203,12 +246,15 @@ export default function VideoPlayer({ channel, onBack }: Props) {
 
           let mpdUrl: string
 
-          if (corsAllowed && cdntoken) {
+          if (fromApi) {
+            // API playback URLs are already signed and IP-bound; load directly.
+            mpdUrl = streamUrl
+          } else if (corsAllowed && cdntoken) {
             // Azam/zapitv CDN has CORS Allow-Origin: * - let Shaka fetch MPD directly from CDN,
             // then use a RESPONSE filter to strip DRM and inject ClearKey signaling in-flight.
             // NO blob URL — segments resolve relative to the original CDN URL, avoiding
             // blob: ERR_FILE_NOT_FOUND and "URL scheme blob not supported" errors.
-            mpdUrl = channel.streamUrl + (channel.streamUrl.includes('?') ? '&' : '?') + 'cdntoken=' + cdntoken
+            mpdUrl = streamUrl + (streamUrl.includes('?') ? '&' : '?') + 'cdntoken=' + cdntoken
 
             // Request filter: append cdntoken to all segment/key requests to CDN domains
             player.getNetworkingEngine().registerRequestFilter((_type: any, request: any) => {
@@ -263,8 +309,8 @@ export default function VideoPlayer({ channel, onBack }: Props) {
                   })
 
                   // Fallback: if no KID was found in any AdaptationSet, use channel's drmKid
-                  if (!hasKid.some(h => h) && channel.drmKid) {
-                    const kidUuid = channel.drmKid.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
+                  if (!hasKid.some(h => h) && drmKid) {
+                    const kidUuid = drmKid.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
                     mpdText = mpdText.replace(/<AdaptationSet[^>]*>/, (match) =>
                       match + `<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc" cenc:default_KID="${kidUuid}"/><ContentProtection schemeIdUri="urn:uuid:1077efec-c0b2-4d02-ace3-3c1e52e2fb4b" value="org.w3.clearkey"/>`
                     )
@@ -278,7 +324,7 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             })
           } else {
             // Other CDNs: route through proxy (which strips DRM and adds ClearKey signaling)
-            mpdUrl = proxyUrl(channel.streamUrl, cdntoken)
+            mpdUrl = proxyUrl(streamUrl, cdntoken)
           }
 
           await player.load(mpdUrl)
@@ -313,8 +359,8 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           }
         }
       } else {
-        const streamUrl = proxyUrl(channel.streamUrl, '')
-        v.src = streamUrl
+        const directUrl = proxyUrl(channel.streamUrl, '')
+        v.src = directUrl
         v.addEventListener('loadedmetadata', () => {
           if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
         }, { once: true })

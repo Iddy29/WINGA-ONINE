@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
+import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE, CLVER_DEFAULT_KEY } from '../lib/clver'
+import type { ClverCatalog, ClverChannel } from '../lib/clver'
 
 interface Props {
   onLogout: () => void
@@ -14,7 +16,14 @@ export default function AdminPanel({ onLogout }: Props) {
   const [tokenInfo, setTokenInfoState] = useState(getTokenInfo())
   const [manualToken, setManualTokenState] = useState('')
   const [tokenMsg, setTokenMsg] = useState('')
-  const [activeTab, setActiveTab] = useState<'token' | 'channels'>('token')
+  const [activeTab, setActiveTab] = useState<'token' | 'channels' | 'api'>('token')
+  const [apiKey, setApiKeyState] = useState(getClverKey())
+  const [apiCatalog, setApiCatalog] = useState<ClverCatalog | null>(null)
+  const [apiLoading, setApiLoading] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [apiMsg, setApiMsg] = useState('')
+  const [apiSearch, setApiSearch] = useState('')
+  const [apiCategory, setApiCategory] = useState('All')
 
   const emptyChannel: Omit<Channel, 'id' | 'createdAt'> = {
     name: '', streamUrl: '', iconUrl: '', category: 'General',
@@ -90,6 +99,50 @@ export default function AdminPanel({ onLogout }: Props) {
     }
   }
 
+  async function loadApiChannels() {
+    const key = apiKey.trim()
+    if (!key) { setApiError('Enter an API key'); return }
+    setApiLoading(true)
+    setApiError('')
+    setApiMsg('')
+    try {
+      setClverKey(key)
+      const catalog = await fetchClverChannels(key)
+      setApiCatalog(catalog)
+      setApiMsg(`API OK — ${catalog.total} channel${catalog.total === 1 ? '' : 's'} available`)
+    } catch (e) {
+      setApiCatalog(null)
+      setApiError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setApiLoading(false)
+    }
+  }
+
+  async function importApiChannel(ch: ClverChannel) {
+    await addChannel(clverToChannel(ch, channels.length + 1))
+    await loadChannels()
+    setApiMsg(`Added "${ch.name}" to your channels`)
+  }
+
+  async function importAllApiChannels() {
+    const list = filteredApiChannels
+    if (list.length === 0) return
+    let order = channels.length + 1
+    for (const ch of list) {
+      await addChannel(clverToChannel(ch, order++))
+    }
+    await loadChannels()
+    setApiMsg(`Added ${list.length} API channel${list.length === 1 ? '' : 's'}`)
+  }
+
+  const apiChannels = apiCatalog?.channels ?? []
+  const apiCategories = ['All', ...Array.from(new Set(apiChannels.map((c) => c.category))).sort()]
+  const filteredApiChannels = apiChannels.filter((ch) => {
+    const matchesCategory = apiCategory === 'All' || ch.category === apiCategory
+    const matchesSearch = ch.name.toLowerCase().includes(apiSearch.trim().toLowerCase())
+    return matchesCategory && matchesSearch
+  })
+
   const tokenCountdown = tokenInfo.expiresAt
     ? Math.max(0, Math.round((tokenInfo.expiresAt.getTime() - Date.now()) / 60000))
     : null
@@ -124,6 +177,10 @@ export default function AdminPanel({ onLogout }: Props) {
           <button onClick={() => setActiveTab('channels')}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'channels' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
             Channel Manager
+          </button>
+          <button onClick={() => setActiveTab('api')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'api' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            API Channels
           </button>
         </div>
 
@@ -342,6 +399,141 @@ export default function AdminPanel({ onLogout }: Props) {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === 'api' && (
+          <>
+            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-6">
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div>
+                  <h2 className="text-lg font-bold flex items-center gap-2">
+                    <div className={`w-2.5 h-2.5 rounded-full ${apiCatalog ? 'bg-green-500' : 'bg-gray-600'}`} />
+                    API Source
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Fetch the live channel catalog from <span className="font-mono text-gray-400">{CLVER_BASE}</span>.
+                    If the API returns OK, its channels are listed below.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-start">
+                <input
+                  type="text"
+                  value={apiKey}
+                  onChange={(e) => setApiKeyState(e.target.value)}
+                  placeholder="Paste API key (dev_pub_...)"
+                  className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-gray-600"
+                />
+                <button
+                  onClick={loadApiChannels}
+                  disabled={apiLoading}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                >
+                  {apiLoading ? 'Connecting...' : 'Load API Channels'}
+                </button>
+                <button
+                  onClick={() => { setApiKeyState(CLVER_DEFAULT_KEY); setClverKey(CLVER_DEFAULT_KEY) }}
+                  className="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+                  title="Use the default developer key"
+                >
+                  Use Default
+                </button>
+              </div>
+
+              {apiError && (
+                <div className="mt-4 bg-red-900/40 border border-red-700 rounded-xl p-3 text-sm text-red-300">
+                  {apiError}
+                </div>
+              )}
+              {apiMsg && !apiError && (
+                <div className="mt-4 bg-green-900/30 border border-green-700/60 rounded-xl p-3 text-sm text-green-300">
+                  {apiMsg}
+                </div>
+              )}
+
+              {apiCatalog && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+                  <span className="bg-gray-800 rounded-lg px-2.5 py-1.5">
+                    Developer: <span className="text-white font-semibold">{apiCatalog.developer?.name || 'unknown'}</span>
+                  </span>
+                  <span className={`rounded-lg px-2.5 py-1.5 ${apiCatalog.developer?.status === 'active' ? 'bg-green-600/20 text-green-400' : 'bg-yellow-600/20 text-yellow-400'}`}>
+                    {apiCatalog.developer?.status || 'unknown'}
+                  </span>
+                  <span className="bg-gray-800 rounded-lg px-2.5 py-1.5">
+                    Total: <span className="text-white font-semibold">{apiCatalog.total}</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {apiCatalog && (
+              <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+                  <div className="flex-1">
+                    <h2 className="text-lg font-bold">API Channels</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">{filteredApiChannels.length} of {apiChannels.length} shown</p>
+                  </div>
+                  <input
+                    type="text"
+                    value={apiSearch}
+                    onChange={(e) => setApiSearch(e.target.value)}
+                    placeholder="Search API channels..."
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50 placeholder-gray-600"
+                  />
+                  <select
+                    value={apiCategory}
+                    onChange={(e) => setApiCategory(e.target.value)}
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50"
+                  >
+                    {apiCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <button
+                    onClick={importAllApiChannels}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Add All ({filteredApiChannels.length})
+                  </button>
+                </div>
+
+                {filteredApiChannels.length === 0 ? (
+                  <div className="text-center py-10 text-gray-500 text-sm">No API channels match your filter.</div>
+                ) : (
+                  <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+                    {filteredApiChannels.map((ch) => (
+                      <div key={ch.id} className="bg-gray-800/60 border border-gray-800 rounded-xl p-3 flex items-center gap-3">
+                        <div className="w-14 h-9 bg-gray-800 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
+                          {ch.logo ? (
+                            <img src={ch.logo} alt="" className="w-full h-full object-contain" onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden' }} />
+                          ) : (
+                            <span className="text-gray-600 text-lg">📺</span>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-bold truncate">{ch.name}</p>
+                            <span className="text-[10px] font-bold bg-gray-700/60 text-gray-300 px-1.5 py-0.5 rounded">
+                              {ch.category}
+                            </span>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ch.type === 'dash' ? 'bg-blue-600/30 text-blue-400' : 'bg-green-600/30 text-green-400'}`}>
+                              {(ch.type || 'hls').toUpperCase()}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5 truncate">{ch.description || ch.stream_endpoint}</p>
+                        </div>
+                        <button
+                          onClick={() => importApiChannel(ch)}
+                          className="px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded-lg text-xs font-semibold transition-colors flex-shrink-0"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </>

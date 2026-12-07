@@ -1,4 +1,5 @@
-import { bearerToken, verifyToken, saveOrder, getOrder, getSubscription, saveSubscription } from '../_lib/auth'
+import process from 'node:process'
+import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription } from '../_lib/auth.js'
 
 const PLANS: Record<string, { amount: number; days: number }> = {
   day: { amount: 1000, days: 1 },

@@ -1,4 +1,5 @@
-import { listAccounts } from '../_lib/auth'
+import process from 'node:process'
+import { listAccounts } from '../_lib/auth.js'
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*')

@@ -1,4 +1,5 @@
-﻿import crypto from 'crypto'
+﻿import crypto from 'node:crypto'
+import process from 'node:process'
 import { put, get, head, list, del } from '@vercel/blob'
 
 const USERS_PREFIX = 'users/'

@@ -1,0 +1,110 @@
+const TOKEN_KEY = 'kitonga_user_token'
+
+export interface AccountUser {
+  uid: string
+  email: string
+  name?: string
+  createdAt: number
+}
+
+export interface AccountSubscription {
+  email?: string
+  plan: string
+  phone: string
+  orderId: string
+  amount: number
+  startedAt: number
+  expiresAt: number
+  status: string
+  updatedAt: number
+}
+
+export interface AccountState {
+  user: AccountUser
+  subscription: AccountSubscription | null
+}
+
+export interface AdminAccount extends AccountUser {
+  subscription: AccountSubscription | null
+  active: boolean
+}
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setAuthToken(token: string): void {
+  try {
+    localStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+async function readJson(res: Response): Promise<any> {
+  return res.json().catch(() => ({}))
+}
+
+export async function signup(email: string, password: string, name = ''): Promise<AccountState> {
+  const res = await fetch('/api/auth/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, name }),
+  })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Sign up failed (HTTP ${res.status})`)
+  setAuthToken(data.token)
+  return { user: data.user, subscription: null }
+}
+
+export async function login(email: string, password: string): Promise<AccountState> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Sign in failed (HTTP ${res.status})`)
+  setAuthToken(data.token)
+  return { user: data.user, subscription: null }
+}
+
+export async function fetchMe(): Promise<AccountState | null> {
+  const token = getAuthToken()
+  if (!token) return null
+  const res = await fetch('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (res.status === 401) {
+    clearAuthToken()
+    return null
+  }
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) return null
+  return { user: data.user, subscription: data.subscription || null }
+}
+
+export async function fetchAdminAccounts(adminPass: string): Promise<{ accounts: AdminAccount[]; total: number; paid: number; active: number }> {
+  const res = await fetch('/api/admin/accounts', {
+    headers: { 'X-Admin-Pass': adminPass },
+  })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Could not load accounts (HTTP ${res.status})`)
+  return data
+}
+
+export function logoutUser(): void {
+  clearAuthToken()
+}

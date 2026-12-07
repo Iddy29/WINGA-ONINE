@@ -3,9 +3,11 @@ import ChannelGrid from './components/ChannelGrid'
 import VideoPlayer from './components/VideoPlayer'
 import AdminPanel from './components/AdminPanel'
 import SubscriptionModal from './components/SubscriptionModal'
+import LoginScreen from './components/LoginScreen'
 import type { Channel } from './lib/types'
+import type { AccountState, AccountSubscription, AccountUser } from './lib/account'
+import { fetchMe, logoutUser } from './lib/account'
 import { getChannels } from './lib/api'
-import { isSubscribed, getSubscription, subscriptionDaysLeft } from './lib/subscription'
 import { isLoggedIn, login, createSession, logout } from './lib/auth'
 
 export default function App() {
@@ -17,16 +19,36 @@ export default function App() {
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
   const [loginError, setLoginError] = useState('')
-  const [subscribed, setSubscribed] = useState(isSubscribed())
+  const [account, setAccount] = useState<AccountUser | null>(null)
+  const [subscription, setSubscription] = useState<AccountSubscription | null>(null)
+  const [accountLoading, setAccountLoading] = useState(true)
   const [showSubscribe, setShowSubscribe] = useState(false)
   const [pendingChannel, setPendingChannel] = useState<Channel | null>(null)
-  const subscription = subscribed ? getSubscription() : null
+
+  const subscribed = !!subscription && subscription.expiresAt > Date.now()
+  const daysLeft = subscription ? Math.max(0, Math.ceil((subscription.expiresAt - Date.now()) / 86400000)) : 0
 
   useEffect(() => {
-    if (window.location.pathname === '/admin') {
-      setShowAdmin(true)
+    let cancelled = false
+
+    async function bootstrap() {
+      if (window.location.pathname === '/admin') {
+        setShowAdmin(true)
+        setAccountLoading(false)
+        return
+      }
+      const me = await fetchMe()
+      if (cancelled) return
+      if (me) {
+        setAccount(me.user)
+        setSubscription(me.subscription)
+      }
+      setAccountLoading(false)
+      if (me) loadChannels()
     }
-    loadChannels()
+
+    bootstrap()
+    return () => { cancelled = true }
   }, [])
 
   async function loadChannels() {
@@ -40,10 +62,10 @@ export default function App() {
     setLoading(false)
   }
 
-  function handleLogin(e: React.FormEvent) {
+  function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault()
     if (login(user, pass)) {
-      createSession()
+      createSession(pass)
       setAuthed(true)
       setLoginError('')
     } else {
@@ -51,8 +73,30 @@ export default function App() {
     }
   }
 
+  function handleUserAuth(state: AccountState) {
+    setAccount(state.user)
+    setSubscription(state.subscription)
+    loadChannels()
+  }
+
+  async function refreshAccount() {
+    const me = await fetchMe()
+    if (me) {
+      setAccount(me.user)
+      setSubscription(me.subscription)
+    }
+  }
+
+  function handleUserLogout() {
+    logoutUser()
+    setAccount(null)
+    setSubscription(null)
+    setActiveChannel(null)
+    setChannels([])
+  }
+
   function handlePlay(channel: Channel) {
-    if (channel.requiresPayment && !isSubscribed()) {
+    if (channel.requiresPayment && !subscribed) {
       setPendingChannel(channel)
       setShowSubscribe(true)
       return
@@ -64,7 +108,8 @@ export default function App() {
     setShowSubscribe(false)
     const channel = pendingChannel
     setPendingChannel(null)
-    if (channel && isSubscribed()) {
+    const active = subscription && subscription.expiresAt > Date.now()
+    if (channel && active) {
       setActiveChannel(channel)
     }
   }
@@ -79,7 +124,7 @@ export default function App() {
             </h1>
             <p className="text-gray-500 text-sm">Admin Panel</p>
           </div>
-          <form onSubmit={handleLogin} className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
+          <form onSubmit={handleAdminLogin} className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-gray-400 mb-1">Username</label>
               <input type="text" value={user} onChange={(e) => setUser(e.target.value)}
@@ -114,6 +159,18 @@ export default function App() {
     return <AdminPanel onLogout={() => { logout(); setAuthed(false) }} />
   }
 
+  if (accountLoading) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="w-10 h-10 border-3 border-red-500/30 border-t-red-500 rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  if (!account) {
+    return <LoginScreen onAuth={handleUserAuth} />
+  }
+
   if (activeChannel) {
     return (
       <VideoPlayer
@@ -137,16 +194,28 @@ export default function App() {
   return (
     <>
       <ChannelGrid channels={channels} onPlay={handlePlay} />
+
+      <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full border border-gray-700 bg-gray-950/90 py-1.5 pl-4 pr-1.5 text-xs text-gray-300 shadow-xl backdrop-blur">
+        <span className="max-w-[160px] truncate">{account.email}</span>
+        <button
+          onClick={handleUserLogout}
+          className="rounded-full bg-gray-800 px-3 py-1 font-semibold text-gray-300 transition-colors hover:bg-red-600 hover:text-white"
+        >
+          Logout
+        </button>
+      </div>
+
       <button
         onClick={() => { setPendingChannel(null); setShowSubscribe(true) }}
         className="fixed bottom-5 right-5 z-40 rounded-full border border-red-500/40 bg-gray-950/90 px-4 py-2.5 text-xs font-bold text-white shadow-xl backdrop-blur transition-colors hover:bg-red-600"
       >
-        {subscription ? `Premium · ${subscriptionDaysLeft(subscription)}d left` : 'Subscribe'}
+        {subscribed ? `Premium · ${daysLeft}d left` : 'Subscribe'}
       </button>
+
       <SubscriptionModal
         open={showSubscribe}
         onClose={handleCloseSubscribe}
-        onSubscribed={() => setSubscribed(true)}
+        onSubscribed={() => { refreshAccount() }}
         channelName={pendingChannel?.name}
       />
     </>

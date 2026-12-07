@@ -5,12 +5,15 @@ import crypto from 'crypto'
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts } from './api/_lib/auth'
 
-try {
-  // Load local .env when running the dev server (Node 20.12+).
-  ;(process as any).loadEnvFile?.()
-} catch {
-  // no .env file — fine
+for (const file of ['.env.local', '.env']) {
+  try {
+    // Load local env files when running the dev server (Node 20.12+).
+    ;(process as any).loadEnvFile?.(file)
+  } catch {
+    // file not present — fine
+  }
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -166,11 +169,64 @@ app.get('/api/token', (_req, res) => {
   res.json({ token })
 })
 
+app.post('/api/auth/signup', async (req: any, res: any) => {
+  try {
+    const user = await createUser(req.body?.email, req.body?.password, req.body?.name)
+    res.json({ ok: true, token: signToken(user), user: publicUser(user) })
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: e?.message || 'Could not create account' })
+  }
+})
+
+app.post('/api/auth/login', async (req: any, res: any) => {
+  try {
+    const user = await verifyUser(req.body?.email, req.body?.password)
+    if (!user) return res.status(401).json({ ok: false, error: 'Invalid email or password' })
+    res.json({ ok: true, token: signToken(user), user: publicUser(user) })
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: e?.message || 'Could not sign in' })
+  }
+})
+
+app.get('/api/auth/me', async (req: any, res: any) => {
+  const payload = verifyToken(bearerToken(req.headers))
+  if (!payload) return res.status(401).json({ ok: false, error: 'Not signed in' })
+  try {
+    const user = await getUser(payload.email)
+    if (!user) return res.status(401).json({ ok: false, error: 'Account not found' })
+    const subscription = await getSubscription(payload.email)
+    res.json({ ok: true, user: publicUser(user), subscription })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not load account' })
+  }
+})
+
+app.get('/api/admin/accounts', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  try {
+    const accounts = await listAccounts()
+    res.json({
+      ok: true,
+      accounts,
+      total: accounts.length,
+      paid: accounts.filter((a) => !!a.subscription).length,
+      active: accounts.filter((a) => a.active).length,
+    })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not load accounts' })
+  }
+})
+
 app.get('/api/subscriptions/plans', (_req, res) => {
   res.json(Object.entries(PLANS).map(([id, plan]) => ({ id, ...plan })))
 })
 
 app.post('/api/subscriptions/create', async (req: any, res: any) => {
+  const payload = verifyToken(bearerToken(req.headers))
+  if (!payload) return res.status(401).json({ ok: false, error: 'Please sign in first' })
+
   const planId = String(req.body?.plan || '')
   const plan = PLANS[planId]
   const phone = normalizePhone(req.body?.phone)
@@ -178,10 +234,20 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
   if (!phone) return res.status(400).json({ ok: false, error: 'Enter a valid Tanzanian phone number, e.g. 0712 345 678' })
 
   const orderId = `winga_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  const baseOrder = {
+    email: payload.email,
+    plan: planId,
+    amount: plan.amount,
+    days: plan.days,
+    phone,
+    createdAt: Date.now(),
+    status: 'PENDING',
+  }
 
   if (!FIMIPAY_KEY) {
     if (PAYMENTS_DEMO) {
       const demoId = `demo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      await saveOrder(demoId, { ...baseOrder, orderId: demoId, demo: true })
       return res.json({
         ok: true,
         demo: true,
@@ -219,10 +285,12 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
         error: data?.message || data?.error || 'Could not start the mobile money payment',
       })
     }
+    const gatewayOrderId = data.data?.order_id || orderId
+    await saveOrder(gatewayOrderId, { ...baseOrder, orderId: gatewayOrderId })
     res.json({
       ok: true,
       demo: false,
-      orderId: data.data?.order_id || orderId,
+      orderId: gatewayOrderId,
       amount: plan.amount,
       days: plan.days,
       paymentStatus: data.data?.payment_status,
@@ -234,21 +302,50 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
 })
 
 app.post('/api/subscriptions/status', async (req: any, res: any) => {
-  const planId = String(req.body?.plan || '')
-  const plan = PLANS[planId]
+  const payload = verifyToken(bearerToken(req.headers))
+  if (!payload) return res.status(401).json({ ok: false, paid: false, error: 'Please sign in first' })
+
   const orderId = String(req.body?.orderId || '')
-  if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
   if (!orderId) return res.status(400).json({ ok: false, paid: false, error: 'Missing order id' })
+
+  let order: any = null
+  try { order = await getOrder(orderId) } catch { order = null }
+  if (order?.email && order.email !== payload.email) {
+    return res.status(403).json({ ok: false, paid: false, error: 'This order belongs to another account' })
+  }
+
+  const planId = String(order?.plan || req.body?.plan || '')
+  const plan = PLANS[planId]
+  if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
+
+  const finish = async (paid: boolean, status: string) => {
+    let expiresAt: number | null = null
+    let subscription = null
+    if (paid) {
+      const existing = await getSubscription(payload.email).catch(() => null)
+      expiresAt = existing && existing.expiresAt > Date.now() && existing.orderId === orderId
+        ? existing.expiresAt
+        : Date.now() + plan.days * 86400000
+      subscription = {
+        email: payload.email,
+        plan: planId,
+        phone: String(order?.phone || ''),
+        orderId,
+        amount: Number(order?.amount || plan.amount),
+        startedAt: Date.now(),
+        expiresAt,
+        status: 'SUCCESS',
+        updatedAt: Date.now(),
+      }
+      await saveSubscription(payload.email, subscription)
+    }
+    res.json({ ok: true, paid, status, expiresAt, subscription })
+  }
 
   if (orderId.startsWith('demo_')) {
     const createdAt = Number(orderId.split('_')[1]) || Date.now()
     const paid = Date.now() - createdAt > 1500
-    return res.json({
-      ok: true,
-      paid,
-      status: paid ? 'SUCCESS' : 'PENDING',
-      expiresAt: paid ? Date.now() + plan.days * 86400000 : null,
-    })
+    return finish(paid, paid ? 'SUCCESS' : 'PENDING')
   }
 
   if (!FIMIPAY_KEY) {
@@ -266,13 +363,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
     })
     const data: any = await response.json().catch(() => null)
     const status = String(data?.data?.payment_status || '').toUpperCase()
-    const paid = status === 'SUCCESS'
-    res.json({
-      ok: true,
-      paid,
-      status,
-      expiresAt: paid ? Date.now() + plan.days * 86400000 : null,
-    })
+    return finish(status === 'SUCCESS', status)
   } catch (e: any) {
     res.status(502).json({ ok: false, paid: false, error: e?.message || 'Payment gateway unavailable' })
   }

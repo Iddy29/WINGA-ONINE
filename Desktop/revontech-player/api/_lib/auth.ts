@@ -1,0 +1,227 @@
+﻿import crypto from 'crypto'
+import { put, get, head, list, del } from '@vercel/blob'
+
+const USERS_PREFIX = 'users/'
+const SUBS_PREFIX = 'subscriptions/'
+const ORDERS_PREFIX = 'orders/'
+
+export interface AccountUser {
+  uid: string
+  email: string
+  name?: string
+  salt: string
+  passwordHash: string
+  createdAt: number
+  role: 'user'
+}
+
+export interface AccountSubscription {
+  email?: string
+  plan: string
+  phone: string
+  orderId: string
+  amount: number
+  startedAt: number
+  expiresAt: number
+  status: string
+  updatedAt: number
+}
+
+export interface PublicUser {
+  uid: string
+  email: string
+  name?: string
+  createdAt: number
+}
+
+function blobToken(): string {
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  if (!token) throw new Error('Storage is not configured (BLOB_READ_WRITE_TOKEN)')
+  return token
+}
+
+function userPath(email: string): string {
+  return `${USERS_PREFIX}${encodeURIComponent(email)}.json`
+}
+
+function subPath(email: string): string {
+  return `${SUBS_PREFIX}${encodeURIComponent(email)}.json`
+}
+
+export function normalizeEmail(email: string): string {
+  return String(email || '').trim().toLowerCase()
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
+export function publicUser(user: AccountUser): PublicUser {
+  return { uid: user.uid, email: user.email, name: user.name, createdAt: user.createdAt }
+}
+
+function hashPassword(password: string, salt: string): string {
+  return crypto.scryptSync(password, salt, 64).toString('hex')
+}
+
+export async function readJson<T>(pathname: string): Promise<T | null> {
+  try {
+    const meta = await head(pathname, { token: blobToken() })
+    const result = await get(meta.url, { access: 'private', token: blobToken() })
+    if (!result) return null
+    const text = await new Response(result.stream).text()
+    return text ? (JSON.parse(text) as T) : null
+  } catch (e: any) {
+    if (
+      e?.constructor?.name === 'BlobNotFoundError'
+      || e?.name === 'BlobNotFoundError'
+      || e?.statusCode === 404
+      || /does not exist|not found/i.test(String(e?.message || ''))
+    ) {
+      return null
+    }
+    throw e
+  }
+}
+
+export async function writeJson(pathname: string, value: unknown): Promise<void> {
+  await put(pathname, JSON.stringify(value), {
+    access: 'private',
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: 'application/json',
+    token: blobToken(),
+  })
+}
+
+export async function deleteJson(pathname: string): Promise<void> {
+  try {
+    await del(pathname, { token: blobToken() })
+  } catch {
+    // ignore missing blobs
+  }
+}
+
+export async function createUser(email: string, password: string, name = ''): Promise<AccountUser> {
+  const normalized = normalizeEmail(email)
+  if (!isValidEmail(normalized)) throw new Error('Enter a valid email address')
+  if (!password || password.length < 6) throw new Error('Password must be at least 6 characters')
+
+  const existing = await readJson<AccountUser>(userPath(normalized))
+  if (existing) throw new Error('An account with this email already exists')
+
+  const salt = crypto.randomBytes(16).toString('hex')
+  const user: AccountUser = {
+    uid: crypto.randomUUID(),
+    email: normalized,
+    name: String(name || '').trim(),
+    salt,
+    passwordHash: hashPassword(password, salt),
+    createdAt: Date.now(),
+    role: 'user',
+  }
+  await writeJson(userPath(normalized), user)
+  return user
+}
+
+export async function getUser(email: string): Promise<AccountUser | null> {
+  return readJson<AccountUser>(userPath(normalizeEmail(email)))
+}
+
+export async function verifyUser(email: string, password: string): Promise<AccountUser | null> {  const user = await readJson<AccountUser>(userPath(normalizeEmail(email)))
+  if (!user) return null
+  const expected = Buffer.from(user.passwordHash, 'hex')
+  const actual = Buffer.from(hashPassword(password, user.salt), 'hex')
+  if (expected.length !== actual.length) return null
+  if (!crypto.timingSafeEqual(expected, actual)) return null
+  return user
+}
+
+export function signToken(user: AccountUser): string {
+  const secret = process.env.AUTH_SECRET || 'winga-dev-secret-change-me'
+  const payload = Buffer.from(JSON.stringify({
+    uid: user.uid,
+    email: user.email,
+    exp: Date.now() + 30 * 86400000,
+  })).toString('base64url')
+  const signature = crypto.createHmac('sha256', secret).update(payload).digest('base64url')
+  return `${payload}.${signature}`
+}
+
+export function verifyToken(token: string): { uid: string; email: string; exp: number } | null {
+  if (!token) return null
+  const [payload, signature] = token.split('.')
+  if (!payload || !signature) return null
+  const secret = process.env.AUTH_SECRET || 'winga-dev-secret-change-me'
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url')
+  if (signature.length !== expected.length) return null
+  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'))
+    if (!data?.exp || data.exp < Date.now()) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
+export function bearerToken(headers: any): string {
+  const raw = headers?.authorization || headers?.Authorization || ''
+  return typeof raw === 'string' && raw.startsWith('Bearer ') ? raw.slice(7) : ''
+}
+
+export async function getSubscription(email: string): Promise<AccountSubscription | null> {
+  return readJson<AccountSubscription>(subPath(normalizeEmail(email)))
+}
+
+export async function saveSubscription(email: string, sub: AccountSubscription): Promise<void> {
+  await writeJson(subPath(normalizeEmail(email)), { ...sub, email: normalizeEmail(email) })
+}
+
+export async function saveOrder(orderId: string, order: Record<string, unknown>): Promise<void> {
+  await writeJson(`${ORDERS_PREFIX}${orderId}.json`, order)
+}
+
+export async function getOrder(orderId: string): Promise<any | null> {
+  return readJson<any>(`${ORDERS_PREFIX}${orderId}.json`)
+}
+
+async function listAll(prefix: string): Promise<{ pathname: string }[]> {
+  const blobs: { pathname: string }[] = []
+  let cursor: string | undefined
+  do {
+    const page = await list({ prefix, cursor, limit: 1000, token: blobToken() })
+    blobs.push(...page.blobs)
+    cursor = page.cursor
+  } while (cursor)
+  return blobs
+}
+
+export interface AdminAccount extends PublicUser {
+  subscription: AccountSubscription | null
+  active: boolean
+}
+
+export async function listAccounts(): Promise<AdminAccount[]> {
+  const [userBlobs, subBlobs] = await Promise.all([listAll(USERS_PREFIX), listAll(SUBS_PREFIX)])
+
+  const subscriptions = new Map<string, AccountSubscription>()
+  for (const blob of subBlobs) {
+    const sub = await readJson<AccountSubscription>(blob.pathname)
+    if (sub && (sub as any).email) subscriptions.set((sub as any).email, sub)
+  }
+
+  const accounts: AdminAccount[] = []
+  for (const blob of userBlobs) {
+    const user = await readJson<AccountUser>(blob.pathname)
+    if (!user) continue
+    const subscription = subscriptions.get(user.email) || null
+    accounts.push({
+      ...publicUser(user),
+      subscription,
+      active: !!subscription && subscription.expiresAt > Date.now(),
+    })
+  }
+  accounts.sort((a, b) => b.createdAt - a.createdAt)
+  return accounts
+}

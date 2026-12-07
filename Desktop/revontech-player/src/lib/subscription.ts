@@ -1,3 +1,5 @@
+import { getAuthToken } from './account'
+
 export type PlanId = 'day' | 'week' | 'month'
 
 export interface SubscriptionPlan {
@@ -96,7 +98,10 @@ export function subscriptionDaysLeft(sub: ActiveSubscription): number {
 export async function createSubscriptionOrder(plan: PlanId, phone: string): Promise<CreateOrderResult> {
   const res = await fetch('/api/subscriptions/create', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAuthToken() || ''}`,
+    },
     body: JSON.stringify({ plan, phone }),
   })
   const data = (await res.json().catch(() => ({}))) as CreateOrderResult
@@ -109,7 +114,10 @@ export async function createSubscriptionOrder(plan: PlanId, phone: string): Prom
 export async function checkSubscriptionOrder(orderId: string, plan: PlanId): Promise<OrderStatusResult> {
   const res = await fetch('/api/subscriptions/status', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAuthToken() || ''}`,
+    },
     body: JSON.stringify({ orderId, plan }),
   })
   return (await res.json().catch(() => ({ ok: false, paid: false }))) as OrderStatusResult

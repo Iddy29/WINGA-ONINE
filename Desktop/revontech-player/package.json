@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.1",
+    "@vercel/blob": "^2.9.0",
     "cors": "^2.8.6",
     "dashjs": "^5.2.0",
     "express": "^5.2.1",

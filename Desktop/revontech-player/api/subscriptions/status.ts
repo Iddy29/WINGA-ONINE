@@ -1,0 +1,80 @@
+import { bearerToken, verifyToken, saveOrder, getOrder, getSubscription, saveSubscription } from '../_lib/auth'
+
+const PLANS: Record<string, { amount: number; days: number }> = {
+  day: { amount: 1000, days: 1 },
+  week: { amount: 3000, days: 7 },
+  month: { amount: 5000, days: 30 },
+}
+
+const FIMIPAY_BASE = process.env.FIMIPAY_BASE_URL || 'https://fimipay.com/api/v1'
+
+export default async function handler(req: any, res: any) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, paid: false, error: 'Method not allowed' })
+
+  const payload = verifyToken(bearerToken(req.headers))
+  if (!payload) return res.status(401).json({ ok: false, paid: false, error: 'Please sign in first' })
+
+  const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
+  const orderId = String(body.orderId || '')
+  if (!orderId) return res.status(400).json({ ok: false, paid: false, error: 'Missing order id' })
+
+  let order: any = null
+  try { order = await getOrder(orderId) } catch { order = null }
+  if (order?.email && order.email !== payload.email) {
+    return res.status(403).json({ ok: false, paid: false, error: 'This order belongs to another account' })
+  }
+
+  const planId = String(order?.plan || body.plan || '')
+  const plan = PLANS[planId]
+  if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
+
+  const finish = async (paid: boolean, status: string) => {
+    let expiresAt: number | null = null
+    let subscription = null
+    if (paid) {
+      const existing = await getSubscription(payload.email).catch(() => null)
+      expiresAt = existing && existing.expiresAt > Date.now() && existing.orderId === orderId
+        ? existing.expiresAt
+        : Date.now() + plan.days * 86400000
+      subscription = {
+        email: payload.email,
+        plan: planId,
+        phone: String(order?.phone || ''),
+        orderId,
+        amount: Number(order?.amount || plan.amount),
+        startedAt: Date.now(),
+        expiresAt,
+        status: 'SUCCESS',
+        updatedAt: Date.now(),
+      }
+      await saveSubscription(payload.email, subscription)
+    }
+    return res.json({ ok: true, paid, status, expiresAt, subscription })
+  }
+
+  if (orderId.startsWith('demo_')) {
+    const createdAt = Number(orderId.split('_')[1]) || Date.now()
+    const paid = Date.now() - createdAt > 1500
+    return finish(paid, paid ? 'SUCCESS' : 'PENDING')
+  }
+
+  const key = process.env.FIMIPAY_SECRET_KEY
+  if (!key) return res.status(503).json({ ok: false, paid: false, error: 'Payment gateway not configured' })
+
+  try {
+    const response = await fetch(`${FIMIPAY_BASE}/payment/order_status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ order_id: orderId }),
+    })
+    const data: any = await response.json().catch(() => null)
+    const status = String(data?.data?.payment_status || '').toUpperCase()
+    return finish(status === 'SUCCESS', status)
+  } catch (e: any) {
+    return res.status(502).json({ ok: false, paid: false, error: e?.message || 'Payment gateway unavailable' })
+  }
+}

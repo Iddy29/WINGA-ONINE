@@ -17,6 +17,14 @@
       "destination": "/api/subscriptions/$1"
     },
     {
+      "source": "/api/auth/(.*)",
+      "destination": "/api/auth/$1"
+    },
+    {
+      "source": "/api/admin/(.*)",
+      "destination": "/api/admin/$1"
+    },
+    {
       "source": "/api/webhooks/(.*)",
       "destination": "/api/webhooks/$1"
     },

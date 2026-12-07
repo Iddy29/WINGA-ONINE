@@ -4,6 +4,15 @@ import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
 import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE, CLVER_DEFAULT_KEY } from '../lib/clver'
 import type { ClverCatalog, ClverChannel } from '../lib/clver'
+import { fetchAdminAccounts } from '../lib/account'
+import type { AdminAccount } from '../lib/account'
+import { getAdminPass } from '../lib/auth'
+
+const PLAN_LABELS: Record<string, string> = {
+  day: '1 Day',
+  week: '1 Week',
+  month: '1 Month',
+}
 
 interface Props {
   onLogout: () => void
@@ -16,7 +25,12 @@ export default function AdminPanel({ onLogout }: Props) {
   const [tokenInfo, setTokenInfoState] = useState(getTokenInfo())
   const [manualToken, setManualTokenState] = useState('')
   const [tokenMsg, setTokenMsg] = useState('')
-  const [activeTab, setActiveTab] = useState<'token' | 'channels' | 'api'>('token')
+  const [activeTab, setActiveTab] = useState<'token' | 'channels' | 'api' | 'accounts'>('token')
+  const [accounts, setAccounts] = useState<AdminAccount[]>([])
+  const [accountsLoading, setAccountsLoading] = useState(false)
+  const [accountsError, setAccountsError] = useState('')
+  const [accountsFilter, setAccountsFilter] = useState<'all' | 'paid' | 'active'>('all')
+  const [accountStats, setAccountStats] = useState({ total: 0, paid: 0, active: 0 })
   const [apiKey, setApiKeyState] = useState(getClverKey())
   const [apiCatalog, setApiCatalog] = useState<ClverCatalog | null>(null)
   const [apiLoading, setApiLoading] = useState(false)
@@ -41,11 +55,29 @@ export default function AdminPanel({ onLogout }: Props) {
     return () => { clearInterval(interval); stopRefresh() }
   }, [])
 
+  useEffect(() => {
+    if (activeTab === 'accounts') loadAccounts()
+  }, [activeTab])
+
   async function loadChannels() {
     setLoading(true)
     const chs = await getChannels()
     setChannels(chs.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)))
     setLoading(false)
+  }
+
+  async function loadAccounts() {
+    setAccountsLoading(true)
+    setAccountsError('')
+    try {
+      const data = await fetchAdminAccounts(getAdminPass())
+      setAccounts(data.accounts)
+      setAccountStats({ total: data.total, paid: data.paid, active: data.active })
+    } catch (e) {
+      setAccountsError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setAccountsLoading(false)
+    }
   }
 
   function startEdit(ch: Channel) {
@@ -142,6 +174,11 @@ export default function AdminPanel({ onLogout }: Props) {
     const matchesSearch = ch.name.toLowerCase().includes(apiSearch.trim().toLowerCase())
     return matchesCategory && matchesSearch
   })
+  const filteredAccounts = accounts.filter((account) => {
+    if (accountsFilter === 'paid') return !!account.subscription
+    if (accountsFilter === 'active') return account.active
+    return true
+  })
 
   const tokenCountdown = tokenInfo.expiresAt
     ? Math.max(0, Math.round((tokenInfo.expiresAt.getTime() - Date.now()) / 60000))
@@ -181,6 +218,10 @@ export default function AdminPanel({ onLogout }: Props) {
           <button onClick={() => setActiveTab('api')}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'api' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
             API Channels
+          </button>
+          <button onClick={() => setActiveTab('accounts')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'accounts' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            Paid Accounts
           </button>
         </div>
 
@@ -536,6 +577,90 @@ export default function AdminPanel({ onLogout }: Props) {
                 )}
               </div>
             )}
+          </>
+        )}
+
+        {activeTab === 'accounts' && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+                <div className="text-xs text-gray-500 mb-1">Registered accounts</div>
+                <div className="text-2xl font-black">{accountStats.total}</div>
+              </div>
+              <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+                <div className="text-xs text-gray-500 mb-1">Paid accounts</div>
+                <div className="text-2xl font-black text-yellow-400">{accountStats.paid}</div>
+              </div>
+              <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+                <div className="text-xs text-gray-500 mb-1">Active subscriptions</div>
+                <div className="text-2xl font-black text-green-400">{accountStats.active}</div>
+              </div>
+            </div>
+
+            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+                <div className="flex-1">
+                  <h2 className="text-lg font-bold">Accounts & Subscriptions</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Every registered user and their payment plan. The admin account is not listed.</p>
+                </div>
+                <div className="flex gap-2">
+                  {(['all', 'paid', 'active'] as const).map((filter) => (
+                    <button
+                      key={filter}
+                      onClick={() => setAccountsFilter(filter)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
+                    >
+                      {filter}
+                    </button>
+                  ))}
+                  <button onClick={loadAccounts} className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-semibold transition-colors">
+                    Refresh
+                  </button>
+                </div>
+              </div>
+
+              {accountsError && (
+                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-red-300">{accountsError}</div>
+              )}
+
+              {accountsLoading ? (
+                <div className="text-center py-10 text-gray-500 text-sm">Loading accounts...</div>
+              ) : filteredAccounts.length === 0 ? (
+                <div className="text-center py-10 text-gray-500 text-sm">No accounts to show.</div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredAccounts.map((account) => (
+                    <div key={account.uid} className="bg-gray-800/60 border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold truncate">{account.email}</p>
+                          {account.subscription && (
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${account.active ? 'bg-green-600/30 text-green-400' : 'bg-red-600/30 text-red-400'}`}>
+                              {account.active ? 'ACTIVE' : 'EXPIRED'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-gray-500 mt-0.5">
+                          {account.name ? `${account.name} · ` : ''}Joined {new Date(account.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {account.subscription ? (
+                        <div className="sm:text-right text-[11px] text-gray-400 flex-shrink-0">
+                          <p className="text-sm font-bold text-white">
+                            {PLAN_LABELS[account.subscription.plan] || account.subscription.plan} · TZS {account.subscription.amount.toLocaleString()}
+                          </p>
+                          <p>{account.subscription.phone || 'No phone'}</p>
+                          <p>Expires {new Date(account.subscription.expiresAt).toLocaleString()}</p>
+                          <p className="text-[10px] font-mono text-gray-600 truncate">{account.subscription.orderId}</p>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-600 flex-shrink-0">No subscription</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </>
         )}
       </main>

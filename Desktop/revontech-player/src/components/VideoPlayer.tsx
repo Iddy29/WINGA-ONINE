@@ -31,6 +31,8 @@ export default function VideoPlayer({ channel, onBack }: Props) {
   const initRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
+    if (isClverEndpoint(channel.streamUrl)) return
+
     const stopRefresh = startTokenRefresh()
     setTokenCountdown(60)
     const countdownInterval = setInterval(() => {

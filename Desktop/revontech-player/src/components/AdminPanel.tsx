@@ -365,12 +365,12 @@ export default function AdminPanel({ onLogout }: Props) {
                 <div className="bg-gray-800 rounded-xl p-4">
                   <div className="text-xs text-gray-500 mb-2">Firestore</div>
                   <div className="text-xs text-gray-300 font-mono">revontech-6c62d/tokens</div>
-                  <div className="text-xs text-gray-500 mt-1">Auto-fetched every 60 seconds</div>
+                  <div className="text-xs text-gray-500 mt-1">Auto-fetched every 60 seconds when CDN source is active</div>
                 </div>
                 <div className="bg-gray-800 rounded-xl p-4">
-                  <div className="text-xs text-gray-500 mb-2">RTDB</div>
-                  <div className="text-xs text-gray-300 font-mono">tweve-stream/tokens/global</div>
-                  <div className="text-xs text-gray-500 mt-1">Auto-fetched every 60 seconds</div>
+                  <div className="text-xs text-gray-500 mb-2">Fallback</div>
+                  <div className="text-xs text-gray-300 font-mono">embedded CDN channels</div>
+                  <div className="text-xs text-gray-500 mt-1">Used only when the CDN token source is selected</div>
                 </div>
               </div>
             </div>

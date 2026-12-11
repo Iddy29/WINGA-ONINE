@@ -2,7 +2,6 @@ import type { Channel } from './types'
 import { fetchClverChannels, clverToChannel } from './clver'
 import { getChannelSource } from './source'
 
-const RTDB_URL = 'https://tweve-stream-default-rtdb.firebaseio.com'
 const FIRESTORE_URL = 'https://firestore.googleapis.com/v1/projects/revontech-6c62d/databases/(default)/documents/tokens'
 
 let cachedToken: string | null = null
@@ -39,17 +38,6 @@ async function fetchFirestoreToken(): Promise<{ value: string; ts: number } | nu
   return null
 }
 
-async function fetchRtdbToken(): Promise<{ value: string; ts: number } | null> {
-  try {
-    const r = await fetch(`${RTDB_URL}/tokens/global.json`, { cache: 'no-store' })
-    const data = await r.json()
-    if (data && data.value) {
-      return { value: data.value, ts: data.updatedAt || 0 }
-    }
-  } catch {}
-  return null
-}
-
 async function fetchServerToken(): Promise<{ value: string; ts: number } | null> {
   try {
     const r = await fetch('/api/token', { cache: 'no-store' })
@@ -69,7 +57,7 @@ function isTokenValid(token: string): boolean {
 }
 
 async function refreshToken(): Promise<string> {
-  const [fsResult, rtdbResult, serverResult] = await Promise.all([fetchFirestoreToken(), fetchRtdbToken(), fetchServerToken()])
+  const [fsResult, serverResult] = await Promise.all([fetchFirestoreToken(), fetchServerToken()])
 
   const candidates: { value: string; ts: number; source: string }[] = []
   if (serverResult && serverResult.value && isTokenValid(serverResult.value)) {
@@ -77,9 +65,6 @@ async function refreshToken(): Promise<string> {
   }
   if (fsResult && fsResult.value && isTokenValid(fsResult.value)) {
     candidates.push({ value: fsResult.value, ts: fsResult.ts, source: 'firestore' })
-  }
-  if (rtdbResult && rtdbResult.value && isTokenValid(rtdbResult.value)) {
-    candidates.push({ value: rtdbResult.value, ts: rtdbResult.ts, source: 'rtdb' })
   }
 
   if (candidates.length > 0) {
@@ -98,12 +83,7 @@ async function refreshToken(): Promise<string> {
     return cachedToken!
   }
 
-  const anyServer = serverResult?.value ? serverResult.value : null
-  const anyFs = fsResult?.value ? fsResult.value : null
-  const anyRtdb = rtdbResult?.value ? rtdbResult.value : null
-  const best = anyServer && anyFs && anyRtdb
-    ? [serverResult!, fsResult!, rtdbResult!].sort((a, b) => b.ts - a.ts)[0].value
-    : (anyServer || anyFs || anyRtdb || '')
+  const best = (serverResult?.value && serverResult.value) || (fsResult?.value && fsResult.value) || ''
   cachedToken = best
   const payload = decodeJwtPayload(cachedToken!)
   if (payload && payload.exp) {

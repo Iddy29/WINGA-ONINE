@@ -38,6 +38,7 @@ export interface CreateOrderResult {
 export interface OrderStatusResult {
   ok: boolean
   paid: boolean
+  pendingApproval?: boolean
   status?: string
   expiresAt?: number
   error?: string

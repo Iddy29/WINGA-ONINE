@@ -674,6 +674,9 @@ export default function AdminPanel({ onLogout }: Props) {
                 <div className="space-y-2">
                   {filteredAccounts.map((account) => {
                     const selectedPlan = activationPlans[account.email] || 'week'
+                    const subStatus = account.subscription?.status || ''
+                    const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
+                    const isCancelled = subStatus === 'CANCELLED'
                     return (
                       <div key={account.uid} className="bg-gray-800/60 border border-gray-800 rounded-xl">
                         <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -681,8 +684,8 @@ export default function AdminPanel({ onLogout }: Props) {
                             <div className="flex items-center gap-2">
                               <p className="text-sm font-bold truncate">{account.email}</p>
                               {account.subscription && (
-                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${account.active ? 'bg-green-600/30 text-green-400' : 'bg-red-600/30 text-red-400'}`}>
-                                  {account.active ? 'ACTIVE' : 'EXPIRED'}
+                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${account.active ? 'bg-green-600/30 text-green-400' : isPending ? 'bg-yellow-600/30 text-yellow-300' : 'bg-red-600/30 text-red-400'}`}>
+                                  {account.active ? 'ACTIVE' : isPending ? 'PENDING' : isCancelled ? 'CANCELLED' : 'EXPIRED'}
                                 </span>
                               )}
                             </div>
@@ -696,7 +699,7 @@ export default function AdminPanel({ onLogout }: Props) {
                                 {PLAN_LABELS[account.subscription.plan] || account.subscription.plan} · TZS {account.subscription.amount.toLocaleString()}
                               </p>
                               <p>{account.subscription.phone || 'No phone'}</p>
-                              <p>Expires {new Date(account.subscription.expiresAt).toLocaleString()}</p>
+                              <p>{isPending ? 'Awaiting admin approval' : `Expires ${new Date(account.subscription.expiresAt).toLocaleString()}`}</p>
                               <p className="text-[10px] font-mono text-gray-600 truncate">{account.subscription.orderId}</p>
                             </div>
                           ) : (
@@ -719,7 +722,7 @@ export default function AdminPanel({ onLogout }: Props) {
                             disabled={activatingEmail === account.email}
                             className="px-3 py-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 rounded-lg text-xs font-semibold transition-colors"
                           >
-                            {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : 'Activate'}
+                            {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm payment' : 'Activate'}
                           </button>
                           {account.subscription && (
                             <button

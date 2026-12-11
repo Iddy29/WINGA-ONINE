@@ -347,27 +347,37 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
   if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
 
   const finish = async (paid: boolean, status: string) => {
-    let expiresAt: number | null = null
-    let subscription = null
-    if (paid) {
-      const existing = await getSubscription(payload.email).catch(() => null)
-      expiresAt = existing && existing.expiresAt > Date.now() && existing.orderId === orderId
-        ? existing.expiresAt
-        : Date.now() + plan.days * 86400000
-      subscription = {
-        email: payload.email,
-        plan: planId,
-        phone: String(order?.phone || ''),
-        orderId,
-        amount: Number(order?.amount || plan.amount),
-        startedAt: Date.now(),
-        expiresAt,
-        status: 'SUCCESS',
-        updatedAt: Date.now(),
-      }
-      await saveSubscription(payload.email, subscription)
+    if (!paid) {
+      return res.json({ ok: true, paid: false, pendingApproval: false, status, expiresAt: null, subscription: null })
     }
-    res.json({ ok: true, paid, status, expiresAt, subscription })
+
+    const existing = await getSubscription(payload.email).catch(() => null)
+    if (existing && existing.orderId === orderId && existing.status === 'SUCCESS' && existing.expiresAt > Date.now()) {
+      return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: existing.expiresAt, subscription: existing })
+    }
+
+    const now = Date.now()
+    const pending = {
+      email: payload.email,
+      plan: planId,
+      phone: String(order?.phone || ''),
+      orderId,
+      amount: Number(order?.amount || plan.amount),
+      startedAt: now,
+      expiresAt: 0,
+      status: 'PENDING_APPROVAL',
+      updatedAt: now,
+    }
+    await saveSubscription(payload.email, pending)
+    return res.json({
+      ok: true,
+      paid: false,
+      pendingApproval: true,
+      status: 'PENDING_APPROVAL',
+      expiresAt: null,
+      subscription: pending,
+      message: 'Payment received. Waiting for admin approval.',
+    })
   }
 
   if (orderId.startsWith('demo_')) {

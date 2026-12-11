@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Loader2, ShieldCheck, Smartphone, X } from 'lucide-react'
+import { Check, Clock, Loader2, ShieldCheck, Smartphone, X } from 'lucide-react'
 import {
   PLANS,
   formatTZS,
@@ -10,6 +10,7 @@ import {
   type ActiveSubscription,
   type PlanId,
 } from '../lib/subscription'
+import { fetchMe } from '../lib/account'
 
 interface Props {
   open: boolean
@@ -18,7 +19,7 @@ interface Props {
   channelName?: string
 }
 
-type Stage = 'form' | 'pending' | 'success'
+type Stage = 'form' | 'pending' | 'awaiting' | 'success'
 
 export default function SubscriptionModal({ open, onClose, onSubscribed, channelName }: Props) {
   const [plan, setPlan] = useState<PlanId>('week')
@@ -55,6 +56,10 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
       attempts += 1
       const result = await checkSubscriptionOrder(orderId, plan)
       if (cancelled) return
+      if (result.ok && result.pendingApproval) {
+        setStage('awaiting')
+        return
+      }
       if (result.ok && result.paid) {
         const sub: ActiveSubscription = {
           plan,
@@ -99,6 +104,33 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
       setOrderId(order.orderId)
       setDemo(!!order.demo)
       setStage('pending')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleCheckApproval() {
+    setLoading(true)
+    setError('')
+    try {
+      const me = await fetchMe()
+      const sub = me?.subscription
+      if (sub && sub.expiresAt > Date.now()) {
+        const active: ActiveSubscription = {
+          plan: sub.plan as PlanId,
+          phone: sub.phone,
+          orderId: sub.orderId,
+          startedAt: sub.startedAt,
+          expiresAt: sub.expiresAt,
+        }
+        saveSubscription(active)
+        setStage('success')
+        subscribedRef.current(active)
+      } else {
+        setError('Not approved yet. Please wait for the admin to confirm your payment.')
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -188,13 +220,41 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
             </div>
             <h3 className="mt-4 text-lg font-bold">Check your phone</h3>
             <p className="mx-auto mt-2 max-w-sm text-sm text-gray-400">
-              Approve the {formatTZS(selectedPlan.price)} payment prompt on {normalizePhone(phone) || phone} to activate your {selectedPlan.label} subscription.
+              Approve the {formatTZS(selectedPlan.price)} payment prompt on {normalizePhone(phone) || phone} to complete your {selectedPlan.label} payment.
             </p>
-            {demo && <p className="mt-3 text-xs text-yellow-400">Demo mode: payment will auto-confirm.</p>}
+            {demo && <p className="mt-3 text-xs text-yellow-400">Demo mode: payment will be recorded for admin approval.</p>}
             {orderId && <p className="mt-3 text-[10px] font-mono text-gray-600">Order: {orderId}</p>}
             <button onClick={() => { setStage('form'); setOrderId(null) }} className="mt-6 text-xs text-gray-400 underline hover:text-white">
               Cancel
             </button>
+          </div>
+        )}
+
+        {stage === 'awaiting' && (
+          <div className="p-8 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-yellow-500/40 bg-yellow-500/10 text-yellow-400">
+              <Clock size={26} />
+            </div>
+            <h3 className="mt-4 text-lg font-bold">Waiting for admin approval</h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-gray-400">
+              Your payment has been received. The admin will confirm your {selectedPlan.label} subscription before access is unlocked.
+            </p>
+            {orderId && <p className="mt-3 text-[10px] font-mono text-gray-600">Order: {orderId}</p>}
+            {error && (
+              <div className="mt-4 rounded-lg border border-red-700 bg-red-900/40 p-3 text-xs text-red-300">{error}</div>
+            )}
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                onClick={handleCheckApproval}
+                disabled={loading}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold hover:bg-red-700 disabled:opacity-60"
+              >
+                {loading ? 'Checking...' : 'Check approval'}
+              </button>
+              <button onClick={closeModal} className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-300 hover:bg-gray-700">
+                Close
+              </button>
+            </div>
           </div>
         )}
 

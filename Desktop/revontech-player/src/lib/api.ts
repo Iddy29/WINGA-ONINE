@@ -1,5 +1,6 @@
 import type { Channel } from './types'
 import { fetchClverChannels, clverToChannel } from './clver'
+import { getChannelSource } from './source'
 
 const RTDB_URL = 'https://tweve-stream-default-rtdb.firebaseio.com'
 const FIRESTORE_URL = 'https://firestore.googleapis.com/v1/projects/revontech-6c62d/databases/(default)/documents/tokens'
@@ -254,6 +255,12 @@ let apiChannelCacheTime = 0
 
 export async function getChannels(): Promise<Channel[]> {
   const now = Date.now()
+  const source = getChannelSource()
+
+  // CDN token mode: use the embedded channels and their CDN tokens directly.
+  if (source === 'cdn') return EMBEDDED
+
+  // API mode is the primary source. If it fails, fall back to CDN-token channels.
   if (apiChannelCache && now - apiChannelCacheTime < 60000) return apiChannelCache
 
   try {

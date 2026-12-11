@@ -7,6 +7,8 @@ import type { ClverCatalog, ClverChannel } from '../lib/clver'
 import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription } from '../lib/account'
 import type { AdminAccount } from '../lib/account'
 import { getAdminPass } from '../lib/auth'
+import { getChannelSource, setChannelSource } from '../lib/source'
+import type { ChannelSource } from '../lib/source'
 
 const PLAN_LABELS: Record<string, string> = {
   day: '1 Day',
@@ -25,7 +27,8 @@ export default function AdminPanel({ onLogout }: Props) {
   const [tokenInfo, setTokenInfoState] = useState(getTokenInfo())
   const [manualToken, setManualTokenState] = useState('')
   const [tokenMsg, setTokenMsg] = useState('')
-  const [activeTab, setActiveTab] = useState<'token' | 'channels' | 'api' | 'accounts'>('token')
+  const [activeTab, setActiveTab] = useState<'token' | 'channels' | 'api' | 'accounts'>('api')
+  const [channelSource, setChannelSourceState] = useState<ChannelSource>(getChannelSource())
   const [accounts, setAccounts] = useState<AdminAccount[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState('')
@@ -54,10 +57,10 @@ export default function AdminPanel({ onLogout }: Props) {
 
   useEffect(() => {
     loadChannels()
-    const stopRefresh = startTokenRefresh()
+    const stopRefresh = channelSource === 'cdn' ? startTokenRefresh() : () => {}
     const interval = setInterval(() => setTokenInfoState(getTokenInfo()), 5000)
     return () => { clearInterval(interval); stopRefresh() }
-  }, [])
+  }, [channelSource])
 
   useEffect(() => {
     if (activeTab === 'accounts') loadAccounts()
@@ -243,6 +246,27 @@ export default function AdminPanel({ onLogout }: Props) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6">
+        <div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-gray-800 bg-gray-900 p-3">
+          <span className="text-xs font-semibold text-gray-500">Channel source</span>
+          <button
+            onClick={() => { setChannelSource('api'); setChannelSourceState('api') }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${channelSource === 'api' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
+          >
+            API (priority)
+          </button>
+          <button
+            onClick={() => { setChannelSource('cdn'); setChannelSourceState('cdn') }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${channelSource === 'cdn' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
+          >
+            CDN token (fallback)
+          </button>
+          <span className="ml-auto text-[11px] text-gray-600">
+            {channelSource === 'api'
+              ? 'API channels load first. CDN token is only used if the API is unavailable.'
+              : 'CDN-token channels are used. API is skipped to avoid conflicts.'}
+          </span>
+        </div>
+
         <div className="flex gap-2 mb-6">
           <button onClick={() => setActiveTab('token')}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'token' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>

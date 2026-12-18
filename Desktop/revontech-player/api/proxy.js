@@ -1,4 +1,4 @@
-export const config = { runtime: 'edge' }
+﻿export const config = { runtime: 'edge' }
 
 export default async function handler(req) {
   if (req.method === 'OPTIONS') {
@@ -48,8 +48,6 @@ export default async function handler(req) {
 
   if (!target) return new Response('Missing url param', { status: 400 })
 
-  const targetBase = target.substring(0, target.lastIndexOf('/') + 1)
-
   const needsCdnToken = cdntoken && (
     target.includes('azamtvltd.co.tz') ||
     target.includes('secureswiftcontent.com') ||
@@ -90,6 +88,7 @@ export default async function handler(req) {
     }
 
     const ct = resp.headers.get('content-type') || ''
+    const manifestUrl = resp.url || target
     const isM3u8 = ct.includes('mpegurl') || ct.includes('vnd.apple') || target.endsWith('.m3u8') || target.endsWith('.m3u')
     const isMPD = ct.includes('dash') || ct.includes('mpd') || target.endsWith('.mpd')
 
@@ -133,14 +132,18 @@ export default async function handler(req) {
       // Format: /api/proxy/B64(cdnBase)/$RepresentationID$-p=...-init.mp4?cdntoken=TOKEN
       // The = in representation IDs is in the URL path, not query string, so it's safe.
       // Shaka substitutes $RepresentationID$ and $Time$ in the path.
-      const cdnBaseB64 = Buffer.from(targetBase).toString('base64url')
+      const manifestBase = new URL('.', manifestUrl).href
+      const originBase = new URL('/', manifestUrl).href
 
       const rewriteTemplateAttr = (attrName, text) => {
         return text.replace(new RegExp(`${attrName}="([^"]+)"`, 'g'), (match, templateValue) => {
           if (templateValue.startsWith('http://') || templateValue.startsWith('https://')) return match
           if (templateValue.startsWith('/api/proxy/')) return match
 
-          let proxyUrl = `/api/proxy/${cdnBaseB64}/${templateValue}`
+          const base = templateValue.startsWith('/') ? originBase : manifestBase
+          const segPath = templateValue.startsWith('/') ? templateValue.substring(1) : templateValue
+          const baseB64 = Buffer.from(base).toString('base64url')
+          let proxyUrl = `/api/proxy/${baseB64}/${segPath}`
           if (cdntoken) proxyUrl += `?cdntoken=${cdntoken}`
           return `${attrName}="${proxyUrl}"`
         })
@@ -151,10 +154,7 @@ export default async function handler(req) {
 
       text = text.replace(/<BaseURL>([^<]+)<\/BaseURL>/g, (match, baseUrl) => {
         if (baseUrl.startsWith('/api/proxy/')) return match
-        let fullUrl = baseUrl
-        if (!baseUrl.startsWith('http')) {
-          fullUrl = baseUrl.startsWith('/') ? targetBase + baseUrl.substring(1) : new URL(baseUrl, target).href
-        }
+        const fullUrl = baseUrl.startsWith('http') ? baseUrl : new URL(baseUrl, manifestUrl).href
         return `<BaseURL>${makeProxyUrl(fullUrl)}</BaseURL>`
       })
 
@@ -178,7 +178,7 @@ export default async function handler(req) {
           if (trimmed.startsWith('#EXT-X-KEY') && trimmed.includes('URI=')) {
             return trimmed.replace(/URI="([^"]+)"/, (m, uri) => {
               if (uri.includes('/api/proxy/')) return m
-              const fullUri = uri.startsWith('http') ? uri : (uri.startsWith('/') ? targetBase + uri.substring(1) : new URL(uri, target).href)
+              const fullUri = uri.startsWith('http') ? uri : new URL(uri, manifestUrl).href
               return `URI="${makeProxyUrl(fullUri)}"`
             })
           }
@@ -190,9 +190,7 @@ export default async function handler(req) {
           return makeProxyUrl(trimmed)
         }
 
-        const fullUrl = trimmed.startsWith('/')
-          ? new URL(trimmed.substring(1), target).href
-          : new URL(trimmed, target).href
+        const fullUrl = new URL(trimmed, manifestUrl).href
         return makeProxyUrl(fullUrl)
       })
 

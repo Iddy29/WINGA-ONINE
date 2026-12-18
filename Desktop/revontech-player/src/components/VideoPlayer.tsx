@@ -168,6 +168,12 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           hls.on(Hls.Events.ERROR, (_ev: any, data: any) => {
             if (cancelled) return
             if (data.fatal) {
+              const status = data.response?.code
+              if (status === 403 || status === 401) {
+                setError('This stream provider blocks server playback. Use an HTTPS m3u8 link or the API channel for this channel.')
+                setLoading(false)
+                return
+              }
               if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
                 networkRetries++
                 setTimeout(() => { if (!cancelled) hls.startLoad() }, 2000 * networkRetries)

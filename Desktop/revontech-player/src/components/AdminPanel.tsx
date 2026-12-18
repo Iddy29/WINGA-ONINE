@@ -398,7 +398,7 @@ export default function AdminPanel({ onLogout }: Props) {
                     }}
                     placeholder="https://example.com/live/playlist.m3u8"
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
-                  <p className="text-[11px] text-gray-500 mt-1">Supports .m3u8 links (HLS). Paste the link and it auto-selects M3U8.</p>
+                  <p className="text-[11px] text-gray-500 mt-1">Supports .m3u8 links (HLS). Some providers block server playback; HTTPS/CORS links work best.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-400 mb-1">Icon URL</label>

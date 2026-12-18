@@ -133,9 +133,9 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           const hls = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
-            backBufferLength: 90,
-            maxBufferLength: 60,
-            maxMaxBufferLength: 120,
+    backBufferLength: 90,
+    maxBufferLength: 120,
+    maxMaxBufferLength: 300,
             maxBufferSize: 120 * 1024 * 1024,
             maxBufferHole: 0.5,
             maxStarvationDelay: 4,

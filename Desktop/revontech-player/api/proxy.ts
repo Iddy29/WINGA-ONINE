@@ -192,7 +192,7 @@ export default async function handler(req: any, res: any) {
 
     res.status(resp.status)
     res.setHeader('Content-Type', ct || 'application/octet-stream')
-    res.setHeader('Cache-Control', 'public, max-age=30')
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300')
     const length = resp.headers.get('content-length')
     if (length) res.setHeader('Content-Length', length)
 

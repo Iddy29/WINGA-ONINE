@@ -12,14 +12,11 @@ export default async function handler(req: any, res: any) {
       },
       redirect: 'follow',
     })
-    const buffer = await response.arrayBuffer()
-    return res.status(response.status).json({
-      ok: response.ok,
-      status: response.status,
-      contentType: response.headers.get('content-type'),
-      bytes: buffer.byteLength,
-      region: process.env.VERCEL_REGION || '',
-    })
+    const buffer = Buffer.from(await response.arrayBuffer())
+    res.setHeader('Content-Type', response.headers.get('content-type') || 'application/octet-stream')
+    res.setHeader('X-Probe-Region', process.env.VERCEL_REGION || '')
+    res.setHeader('X-Probe-Bytes', String(buffer.byteLength))
+    return res.status(response.status).send(buffer)
   } catch (e: any) {
     return res.status(502).json({ ok: false, error: e?.message || 'fetch failed' })
   }

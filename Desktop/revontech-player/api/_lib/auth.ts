@@ -85,7 +85,7 @@ function hashPassword(password: string, salt: string): string {
 export async function readJson<T>(pathname: string): Promise<T | null> {
   try {
     const meta = await head(pathname, { token: blobToken() })
-    const result = await get(meta.url, { access: 'private', token: blobToken() })
+    const result = await get(meta.url, { access: 'private', token: blobToken(), useCache: false })
     if (!result) return null
     const text = await new Response(result.stream).text()
     return text ? (JSON.parse(text) as T) : null
@@ -108,6 +108,7 @@ export async function writeJson(pathname: string, value: unknown): Promise<void>
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: 'application/json',
+    cacheControlMaxAge: 60,
     token: blobToken(),
   })
 }

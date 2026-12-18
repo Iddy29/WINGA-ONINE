@@ -12,6 +12,7 @@ export interface Channel {
   order: number
   visibleOnWebsite: boolean
   hidden: boolean
+  nativeHls?: boolean
   createdAt: number
 }
 

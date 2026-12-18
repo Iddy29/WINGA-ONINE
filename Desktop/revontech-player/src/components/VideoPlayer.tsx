@@ -120,6 +120,15 @@ export default function VideoPlayer({ channel, onBack }: Props) {
           playUrl = proxyUrl(streamUrl, cdntoken)
         }
 
+        const nativeHlsSupported = v.canPlayType('application/vnd.apple.mpegurl') !== ''
+        if (channel.nativeHls && nativeHlsSupported) {
+          v.src = playUrl
+          v.addEventListener('loadedmetadata', () => {
+            if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
+          }, { once: true })
+          return
+        }
+
         if (Hls.isSupported()) {
           const hls = new Hls({
             enableWorker: true,
@@ -183,6 +192,15 @@ export default function VideoPlayer({ channel, onBack }: Props) {
                 return
               }
               if (data.details === 'bufferAddCodecError' || data.details === 'bufferIncompatibleCodecsError') {
+                if (v.canPlayType('application/vnd.apple.mpegurl')) {
+                  hls.destroy()
+                  hlsRef.current = null
+                  v.src = playUrl
+                  v.addEventListener('loadedmetadata', () => {
+                    if (!cancelled) { setLoading(false); v.play().catch(() => {}) }
+                  }, { once: true })
+                  return
+                }
                 setError('This channel is HEVC/H.265, which this browser cannot play. Use Safari or add an H.264 m3u8 link.')
                 setLoading(false)
                 return

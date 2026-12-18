@@ -50,7 +50,7 @@ export default function AdminPanel({ onLogout }: Props) {
     name: '', streamUrl: '', iconUrl: '', category: 'General',
     linkType: 'HLS', drmKid: '', drmKey: '',
     isActive: true, requiresPayment: false, order: 0,
-    visibleOnWebsite: true, hidden: false,
+    visibleOnWebsite: true, hidden: false, nativeHls: false,
   }
 
   const [form, setForm] = useState(emptyChannel)
@@ -128,6 +128,7 @@ export default function AdminPanel({ onLogout }: Props) {
       drmKid: ch.drmKid, drmKey: ch.drmKey,
       isActive: ch.isActive, requiresPayment: ch.requiresPayment,
       order: ch.order, visibleOnWebsite: ch.visibleOnWebsite, hidden: ch.hidden,
+      nativeHls: ch.nativeHls || false,
     })
   }
 
@@ -456,6 +457,10 @@ export default function AdminPanel({ onLogout }: Props) {
                   <input type="checkbox" checked={form.hidden} onChange={(e) => updateField('hidden', e.target.checked)}
                     className="rounded accent-red-600" /> Hidden
                 </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.nativeHls || false} onChange={(e) => updateField('nativeHls', e.target.checked)}
+                    className="rounded accent-red-600" /> Native HLS (Safari/TV)
+                </label>
               </div>
               <div className="flex gap-3 mt-4">
                 <button onClick={handleSave}
@@ -493,6 +498,7 @@ export default function AdminPanel({ onLogout }: Props) {
                         {ch.requiresPayment && <span className="text-[10px] font-bold bg-red-600/30 text-red-400 px-1.5 py-0.5 rounded">PAID</span>}
                         {!ch.isActive && <span className="text-[10px] font-bold bg-gray-600/30 text-gray-400 px-1.5 py-0.5 rounded">INACTIVE</span>}
                         {ch.hidden && <span className="text-[10px] font-bold bg-purple-600/30 text-purple-400 px-1.5 py-0.5 rounded">HIDDEN</span>}
+                        {ch.nativeHls && <span className="text-[10px] font-bold bg-cyan-600/30 text-cyan-300 px-1.5 py-0.5 rounded">NATIVE</span>}
                       </div>
                       <p className="text-[11px] text-gray-500 mt-0.5 truncate">{ch.streamUrl}</p>
                       <p className="text-[10px] text-gray-600 mt-0.5">{ch.category} · Order: {ch.order}</p>

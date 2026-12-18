@@ -139,6 +139,14 @@ export default function VideoPlayer({ channel, onBack }: Props) {
             abrEwmaFastVoD: 500,
             abrEwmaSlowLive: 3000,
             abrEwmaFastLive: 500,
+            liveSyncDurationCount: 4,
+            liveMaxLatencyDurationCount: 12,
+            fragLoadingMaxRetry: 10,
+            fragLoadingRetryDelay: 500,
+            fragLoadingMaxRetryTimeout: 15000,
+            manifestLoadingMaxRetry: 6,
+            manifestLoadingRetryDelay: 500,
+            levelLoadingMaxRetry: 6,
             xhrSetup: (xhr: XMLHttpRequest) => {
               if (ipRestricted) {
                 xhr.withCredentials = false

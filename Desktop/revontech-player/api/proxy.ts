@@ -1,5 +1,24 @@
 import { Readable } from 'node:stream'
 
+export const config = { maxDuration: 60 }
+
+async function fetchUpstream(target: string, headers: Record<string, string>): Promise<Response> {
+  let lastResponse: Response | null = null
+  let lastError: any = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const resp = await fetch(target, { headers, redirect: 'follow' })
+      lastResponse = resp
+      if (resp.status < 500) return resp
+    } catch (e) {
+      lastError = e
+    }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)))
+  }
+  if (lastResponse) return lastResponse
+  throw lastError || new Error('Upstream failed')
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', '*')
@@ -67,7 +86,7 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    const resp = await fetch(targetWithToken, { headers, redirect: 'follow' })
+    const resp = await fetchUpstream(targetWithToken, headers)
 
     if (!resp.ok) {
       return res.status(resp.status).send(`Upstream error: ${resp.status}`)

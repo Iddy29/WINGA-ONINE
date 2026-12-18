@@ -1,4 +1,5 @@
 import process from 'node:process'
+import { Readable } from 'node:stream'
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -12,12 +13,19 @@ export default async function handler(req: any, res: any) {
       },
       redirect: 'follow',
     })
-    const buffer = Buffer.from(await response.arrayBuffer())
+    res.status(response.status)
     res.setHeader('Content-Type', response.headers.get('content-type') || 'application/octet-stream')
     res.setHeader('X-Probe-Region', process.env.VERCEL_REGION || '')
-    res.setHeader('X-Probe-Bytes', String(buffer.byteLength))
-    return res.status(response.status).send(buffer)
+    const length = response.headers.get('content-length')
+    if (length) res.setHeader('Content-Length', length)
+
+    if (response.body) {
+      Readable.fromWeb(response.body as any).pipe(res)
+    } else {
+      res.end()
+    }
   } catch (e: any) {
-    return res.status(502).json({ ok: false, error: e?.message || 'fetch failed' })
+    if (!res.headersSent) res.status(502).json({ ok: false, error: e?.message || 'fetch failed' })
+    else res.end()
   }
 }

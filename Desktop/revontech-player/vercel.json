@@ -13,6 +13,10 @@
       "destination": "/api/token"
     },
     {
+      "source": "/api/custom-channels",
+      "destination": "/api/custom-channels"
+    },
+    {
       "source": "/api/subscriptions/(.*)",
       "destination": "/api/subscriptions/$1"
     },

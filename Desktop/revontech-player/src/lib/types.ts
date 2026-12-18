@@ -4,7 +4,7 @@ export interface Channel {
   streamUrl: string
   iconUrl: string
   category: string
-  linkType: 'HLS' | 'DASH' | 'DRM'
+  linkType: 'HLS' | 'DASH' | 'DRM' | 'M3U8'
   drmKid: string
   drmKey: string
   isActive: boolean
@@ -27,4 +27,4 @@ export const CATEGORIES = [
   'FREE CHANNELS',
 ] as const
 
-export const LINK_TYPES = ['HLS', 'DASH', 'DRM'] as const
+export const LINK_TYPES = ['HLS', 'DASH', 'DRM', 'M3U8'] as const

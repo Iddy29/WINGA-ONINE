@@ -5,7 +5,7 @@ import crypto from 'crypto'
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription } from './api/_lib/auth'
+import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription, getCustomChannels, saveCustomChannels } from './api/_lib/auth'
 
 for (const file of ['.env.local', '.env']) {
   try {
@@ -404,6 +404,73 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
     return finish(status === 'SUCCESS', status)
   } catch (e: any) {
     res.status(502).json({ ok: false, paid: false, error: e?.message || 'Payment gateway unavailable' })
+  }
+})
+
+app.get('/api/custom-channels', async (_req: any, res: any) => {
+  try {
+    res.json({ ok: true, channels: await getCustomChannels() })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not load channels' })
+  }
+})
+
+app.post('/api/custom-channels', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+
+  const input = req.body?.channel || req.body || {}
+  if (!input.name || !input.streamUrl) {
+    return res.status(400).json({ ok: false, error: 'Channel name and stream URL are required' })
+  }
+  try {
+    const channel = {
+      ...input,
+      id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      createdAt: Date.now(),
+    }
+    const channels = await getCustomChannels()
+    channels.push(channel)
+    await saveCustomChannels(channels)
+    res.json({ ok: true, channel })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not save channel' })
+  }
+})
+
+app.put('/api/custom-channels', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+
+  const id = String(req.body?.id || req.body?.channel?.id || '')
+  if (!id) return res.status(400).json({ ok: false, error: 'Missing channel id' })
+  try {
+    const channels = await getCustomChannels()
+    const index = channels.findIndex((c: any) => c.id === id)
+    if (index === -1) return res.status(404).json({ ok: false, error: 'Channel not found' })
+    channels[index] = { ...channels[index], ...(req.body?.channel || req.body), id }
+    await saveCustomChannels(channels)
+    res.json({ ok: true, channel: channels[index] })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not update channel' })
+  }
+})
+
+app.delete('/api/custom-channels', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+
+  const id = String(req.body?.id || req.query?.id || '')
+  if (!id) return res.status(400).json({ ok: false, error: 'Missing channel id' })
+  try {
+    const channels = (await getCustomChannels()).filter((c: any) => c.id !== id)
+    await saveCustomChannels(channels)
+    res.json({ ok: true })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not delete channel' })
   }
 })
 

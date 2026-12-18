@@ -41,6 +41,17 @@ export const SUBSCRIPTION_PLANS: Record<string, { amount: number; days: number; 
   month: { amount: 5000, days: 30, label: '1 Month' },
 }
 
+const CUSTOM_CHANNELS_PATH = 'channels/custom.json'
+
+export async function getCustomChannels(): Promise<any[]> {
+  const channels = await readJson<any[]>(CUSTOM_CHANNELS_PATH)
+  return Array.isArray(channels) ? channels : []
+}
+
+export async function saveCustomChannels(channels: any[]): Promise<void> {
+  await writeJson(CUSTOM_CHANNELS_PATH, channels)
+}
+
 function blobToken(): string {
   const token = process.env.BLOB_READ_WRITE_TOKEN
   if (!token) throw new Error('Storage is not configured (BLOB_READ_WRITE_TOKEN)')

@@ -389,8 +389,16 @@ export default function AdminPanel({ onLogout }: Props) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-400 mb-1">Stream URL</label>
-                  <input type="text" value={form.streamUrl} onChange={(e) => updateField('streamUrl', e.target.value)}
+                  <input type="text" value={form.streamUrl}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      updateField('streamUrl', value)
+                      if (/\.m3u8(\?|$)/i.test(value)) updateField('linkType', 'M3U8')
+                      else if (/\.mpd(\?|$)/i.test(value)) updateField('linkType', 'DASH')
+                    }}
+                    placeholder="https://example.com/live/playlist.m3u8"
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
+                  <p className="text-[11px] text-gray-500 mt-1">Supports .m3u8 links (HLS). Paste the link and it auto-selects M3U8.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-400 mb-1">Icon URL</label>
@@ -490,14 +498,20 @@ export default function AdminPanel({ onLogout }: Props) {
                       <p className="text-[10px] text-gray-600 mt-0.5">{ch.category} · Order: {ch.order}</p>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
-                      <button onClick={() => startEdit(ch)}
-                        className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs transition-colors">
-                        Edit
-                      </button>
-                      <button onClick={() => handleDelete(ch.id!)}
-                        className="px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-400 rounded-lg text-xs transition-colors">
-                        Delete
-                      </button>
+                      {ch.id?.startsWith('clver_') ? (
+                        <span className="px-2 py-1.5 text-[10px] font-semibold text-gray-500">API channel</span>
+                      ) : (
+                        <>
+                          <button onClick={() => startEdit(ch)}
+                            className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs transition-colors">
+                            Edit
+                          </button>
+                          <button onClick={() => handleDelete(ch.id!)}
+                            className="px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-400 rounded-lg text-xs transition-colors">
+                            Delete
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}

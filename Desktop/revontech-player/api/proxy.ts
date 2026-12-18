@@ -1,52 +1,39 @@
-﻿export const config = { runtime: 'edge' }
+import { Readable } from 'node:stream'
 
-export default async function handler(req) {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      },
-    })
-  }
+export default async function handler(req: any, res: any) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
 
-  const url = new URL(req.url)
-  let target = url.searchParams.get('url')
+  if (req.method === 'OPTIONS') return res.status(204).end()
+
+  const url = new URL(req.url || '/', 'https://kitonga.digital')
+  let target = url.searchParams.get('url') || ''
   let cdntoken = url.searchParams.get('cdntoken') || ''
   if (!cdntoken) cdntoken = process.env.CDN_TOKEN || ''
 
-  // Support path-based URL: /api/proxy/BASE64URL?cdntoken=...
-  // Format: /api/proxy/B64ENCODED_FULL_URL or /api/proxy/B64ENCODED_BASE_URL/segment_path
-  // The first path segment after /api/proxy/ is base64url-encoded.
-  // If there are additional path segments, they're the segment filename.
   const pathAfterProxy = url.pathname.replace(/^\/api\/proxy\/?/, '')
-
   if (!target && pathAfterProxy && pathAfterProxy.length > 1) {
-    // Split the path: first segment is base64url-encoded CDN base, rest is segment path
     const slashIdx = pathAfterProxy.indexOf('/')
     if (slashIdx > 0) {
-      // Format: B64BASE/segment_path
       const b64Part = pathAfterProxy.substring(0, slashIdx)
       const segPath = pathAfterProxy.substring(slashIdx + 1)
       try {
         const decodedBase = Buffer.from(b64Part, 'base64url').toString('utf-8')
         target = decodedBase + segPath
-      } catch (e) {
-        return new Response(`Invalid base64url: ${e.message}`, { status: 400 })
+      } catch (e: any) {
+        return res.status(400).send(`Invalid base64url: ${e.message}`)
       }
     } else {
-      // Format: B64FULLURL (no segment path, the whole URL is encoded)
       try {
         target = Buffer.from(pathAfterProxy, 'base64url').toString('utf-8')
-      } catch (e) {
-        return new Response(`Invalid base64url: ${e.message}`, { status: 400 })
+      } catch (e: any) {
+        return res.status(400).send(`Invalid base64url: ${e.message}`)
       }
     }
   }
 
-  if (!target) return new Response('Missing url param', { status: 400 })
+  if (!target) return res.status(400).send('Missing url param')
 
   const needsCdnToken = cdntoken && (
     target.includes('azamtvltd.co.tz') ||
@@ -60,7 +47,7 @@ export default async function handler(req) {
     : target
 
   try {
-    const headers = {
+    const headers: Record<string, string> = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     }
 
@@ -75,16 +62,15 @@ export default async function handler(req) {
         const targetOrigin = new URL(target).origin
         headers['Origin'] = targetOrigin
         headers['Referer'] = targetOrigin + '/'
-      } catch {}
+      } catch {
+        // ignore malformed URLs
+      }
     }
 
-    const resp = await fetch(targetWithToken, {
-      headers,
-      redirect: 'follow',
-    })
+    const resp = await fetch(targetWithToken, { headers, redirect: 'follow' })
 
     if (!resp.ok) {
-      return new Response(`Upstream error: ${resp.status}`, { status: resp.status })
+      return res.status(resp.status).send(`Upstream error: ${resp.status}`)
     }
 
     const ct = resp.headers.get('content-type') || ''
@@ -92,7 +78,7 @@ export default async function handler(req) {
     const isM3u8 = ct.includes('mpegurl') || ct.includes('vnd.apple') || target.endsWith('.m3u8') || target.endsWith('.m3u')
     const isMPD = ct.includes('dash') || ct.includes('mpd') || target.endsWith('.mpd')
 
-    const makeProxyUrl = (cdnUrl) => {
+    const makeProxyUrl = (cdnUrl: string) => {
       const b64 = Buffer.from(cdnUrl).toString('base64url')
       let proxyUrl = `/api/proxy/${b64}`
       if (cdntoken) proxyUrl += `?cdntoken=${cdntoken}`
@@ -107,13 +93,10 @@ export default async function handler(req) {
 
       const origText = text
 
-      // Strip ALL ContentProtection elements
       text = text.replace(/<ContentProtection[^>]*>[\s\S]*?<\/ContentProtection>/g, '')
       text = text.replace(/<ContentProtection[^>]*\/>/g, '')
       text = text.replace(/<cenc:pssh[^>]*>[\s\S]*?<\/cenc:pssh>/g, '')
 
-      // Re-add ClearKey ContentProtection signaling
-      // Find each AdaptationSet, look up its original default_KID, add mp4protection + ClearKey CP
       const origBlocks = origText.match(/<AdaptationSet[^>]*>[\s\S]*?<\/AdaptationSet>/g) || []
       origBlocks.forEach((block) => {
         const kidMatch = block.match(/default_KID="([a-f0-9-]+)"/i)
@@ -128,15 +111,11 @@ export default async function handler(req) {
         }
       })
 
-      // Rewrite SegmentTemplate attributes to use path-based proxy URLs.
-      // Format: /api/proxy/B64(cdnBase)/$RepresentationID$-p=...-init.mp4?cdntoken=TOKEN
-      // The = in representation IDs is in the URL path, not query string, so it's safe.
-      // Shaka substitutes $RepresentationID$ and $Time$ in the path.
       const manifestBase = new URL('.', manifestUrl).href
       const originBase = new URL('/', manifestUrl).href
 
-      const rewriteTemplateAttr = (attrName, text) => {
-        return text.replace(new RegExp(`${attrName}="([^"]+)"`, 'g'), (match, templateValue) => {
+      const rewriteTemplateAttr = (attrName: string, body: string) => {
+        return body.replace(new RegExp(`${attrName}="([^"]+)"`, 'g'), (match, templateValue: string) => {
           if (templateValue.startsWith('http://') || templateValue.startsWith('https://')) return match
           if (templateValue.startsWith('/api/proxy/')) return match
 
@@ -152,31 +131,25 @@ export default async function handler(req) {
       text = rewriteTemplateAttr('initialization', text)
       text = rewriteTemplateAttr('media', text)
 
-      text = text.replace(/<BaseURL>([^<]+)<\/BaseURL>/g, (match, baseUrl) => {
+      text = text.replace(/<BaseURL>([^<]+)<\/BaseURL>/g, (match, baseUrl: string) => {
         if (baseUrl.startsWith('/api/proxy/')) return match
         const fullUrl = baseUrl.startsWith('http') ? baseUrl : new URL(baseUrl, manifestUrl).href
         return `<BaseURL>${makeProxyUrl(fullUrl)}</BaseURL>`
       })
 
-      return new Response(text, {
-        headers: {
-          'Content-Type': 'application/dash+xml',
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Headers': '*',
-          'Access-Control-Allow-Methods': 'GET, OPTIONS',
-          'Cache-Control': 'public, max-age=5',
-        },
-      })
+      res.setHeader('Content-Type', 'application/dash+xml')
+      res.setHeader('Cache-Control', 'public, max-age=5')
+      return res.send(text)
     }
 
     if (isM3u8) {
-      let text = await resp.text()
+      const text = await resp.text()
       const lines = text.split('\n')
-      const rewritten = lines.map(line => {
+      const rewritten = lines.map((line) => {
         const trimmed = line.trim()
         if (!trimmed || trimmed.startsWith('#')) {
           if (trimmed.startsWith('#EXT-X-KEY') && trimmed.includes('URI=')) {
-            return trimmed.replace(/URI="([^"]+)"/, (m, uri) => {
+            return trimmed.replace(/URI="([^"]+)"/, (m, uri: string) => {
               if (uri.includes('/api/proxy/')) return m
               const fullUri = uri.startsWith('http') ? uri : new URL(uri, manifestUrl).href
               return `URI="${makeProxyUrl(fullUri)}"`
@@ -190,32 +163,27 @@ export default async function handler(req) {
           return makeProxyUrl(trimmed)
         }
 
-        const fullUrl = new URL(trimmed, manifestUrl).href
-        return makeProxyUrl(fullUrl)
+        return makeProxyUrl(new URL(trimmed, manifestUrl).href)
       })
 
-      return new Response(rewritten.join('\n'), {
-        headers: {
-          'Content-Type': 'application/vnd.apple.mpegurl',
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, max-age=5',
-        },
-      })
+      res.setHeader('Content-Type', 'application/vnd.apple.mpegurl')
+      res.setHeader('Cache-Control', 'public, max-age=5')
+      return res.send(rewritten.join('\n'))
     }
 
-    // For segments, keys, init segments - pass through
-    const body = await resp.arrayBuffer()
-    return new Response(body, {
-      status: resp.status,
-      headers: {
-        'Content-Type': ct || 'application/octet-stream',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Cache-Control': 'public, max-age=30',
-      },
-    })
-  } catch (e) {
-    return new Response(`Proxy error: ${e.message || e}`, { status: 502 })
+    res.status(resp.status)
+    res.setHeader('Content-Type', ct || 'application/octet-stream')
+    res.setHeader('Cache-Control', 'public, max-age=30')
+    const length = resp.headers.get('content-length')
+    if (length) res.setHeader('Content-Length', length)
+
+    if (resp.body) {
+      Readable.fromWeb(resp.body as any).pipe(res)
+    } else {
+      res.end()
+    }
+  } catch (e: any) {
+    if (!res.headersSent) return res.status(502).send(`Proxy error: ${e?.message || e}`)
+    res.end()
   }
 }

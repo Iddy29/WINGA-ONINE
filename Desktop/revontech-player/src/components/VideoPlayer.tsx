@@ -174,6 +174,11 @@ export default function VideoPlayer({ channel, onBack }: Props) {
                 setLoading(false)
                 return
               }
+              if (data.details === 'bufferAddCodecError' || data.details === 'bufferIncompatibleCodecsError') {
+                setError('This channel is HEVC/H.265, which this browser cannot play. Use Safari or add an H.264 m3u8 link.')
+                setLoading(false)
+                return
+              }
               if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
                 networkRetries++
                 setTimeout(() => { if (!cancelled) hls.startLoad() }, 2000 * networkRetries)

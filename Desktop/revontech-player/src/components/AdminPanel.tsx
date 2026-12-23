@@ -270,19 +270,19 @@ export default function AdminPanel({ onLogout }: Props) {
 
         <div className="flex gap-2 mb-6">
           <button onClick={() => setActiveTab('token')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'token' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'token' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
             Token Dashboard
           </button>
           <button onClick={() => setActiveTab('channels')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'channels' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'channels' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
             Channel Manager
           </button>
           <button onClick={() => setActiveTab('api')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'api' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'api' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
             API Channels
           </button>
           <button onClick={() => setActiveTab('accounts')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'accounts' ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'accounts' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
             Paid Accounts
           </button>
         </div>

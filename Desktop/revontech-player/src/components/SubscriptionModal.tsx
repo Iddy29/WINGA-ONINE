@@ -139,18 +139,18 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-800 bg-gray-950 text-white shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-gray-800 p-5">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F2C4D]/70 p-4" style={{ fontFamily: 'Poppins, sans-serif' }} role="dialog" aria-modal="true">
+      <div className="w-full max-w-lg rounded-3xl border border-[#E5E7EB] bg-white text-[#1A1A2E] shadow-2xl" style={{ boxShadow: '0 12px 48px rgba(15,44,77,.25)' }}>
+        <div className="flex items-start justify-between gap-4 border-b border-[#E5E7EB] p-5">
           <div>
-            <h2 className="text-xl font-black">
-              <span className="text-red-500">PREMIUM</span> Subscription
+            <h2 className="text-xl font-extrabold text-[#0F2C4D]" style={{ fontWeight: 800 }}>
+              <span className="text-[#FFD200] bg-[#1B3A5C] px-1.5 rounded-lg">PREMIUM</span> Subscription
             </h2>
-            <p className="mt-1 text-xs text-gray-400">
-              {channelName ? `Unlock “${channelName}” and every premium channel.` : 'Unlock every premium channel on Kitonga TV.'}
+            <p className="mt-1 text-xs text-[#6B7280] font-medium">
+              {channelName ? `Unlock "${channelName}" and every premium channel.` : 'Unlock every premium channel on Kitonga TV.'}
             </p>
           </div>
-          <button onClick={closeModal} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white" aria-label="Close">
+          <button onClick={closeModal} className="rounded-lg p-1.5 text-[#6B7280] hover:bg-[#F5F7FA] hover:text-[#0F2C4D] transition-colors" aria-label="Close">
             <X size={18} />
           </button>
         </div>
@@ -165,13 +165,13 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
                     key={option.id}
                     type="button"
                     onClick={() => setPlan(option.id)}
-                    className={`rounded-xl border p-3 text-left transition-colors ${
-                      selected ? 'border-red-500 bg-red-600/10' : 'border-gray-800 bg-gray-900 hover:border-gray-700'
+                    className={`rounded-2xl border p-4 text-left transition-all ${
+                      selected ? 'border-[#1B3A5C] bg-[#E8F0F7] shadow-md' : 'border-[#E5E7EB] bg-white hover:border-[#C5D5E8]'
                     }`}
                   >
-                    <span className="block text-[11px] font-semibold text-gray-400">{option.label}</span>
-                    <span className="mt-1 block text-lg font-black">{formatTZS(option.price)}</span>
-                    <span className="mt-0.5 block text-[10px] leading-tight text-gray-500">{option.blurb}</span>
+                    <span className="block text-[11px] font-semibold text-[#6B7280]">{option.label}</span>
+                    <span className="mt-1 block text-lg font-extrabold text-[#0F2C4D]">{formatTZS(option.price)}</span>
+                    <span className="mt-0.5 block text-[10px] leading-tight text-[#9CA3AF]">{option.blurb}</span>
                   </button>
                 )
               })}
@@ -179,14 +179,14 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
             <div className="mt-5">
               <label className="mb-1 block text-xs font-semibold text-gray-400">Mobile money number</label>
-              <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 focus-within:border-red-500/60">
-                <Smartphone size={16} className="text-gray-500" />
+              <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2.5 focus-within:border-[#1B3A5C]">
+                <Smartphone size={16} className="text-[#9CA3AF]" />
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0712 345 678"
-                  className="w-full bg-transparent text-sm text-white outline-none placeholder-gray-600"
+                  className="w-full bg-transparent text-sm text-[#1A1A2E] outline-none placeholder-[#9CA3AF]"
                   autoComplete="tel"
                 />
               </div>
@@ -202,7 +202,8 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
             <button
               onClick={handlePay}
               disabled={loading}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 py-3 text-sm font-bold transition-colors hover:bg-red-700 disabled:opacity-60"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFD200] py-3 text-sm font-bold text-[#0F2C4D] transition-all hover:bg-[#FFE54B] disabled:opacity-60"
+              style={{ boxShadow: '0 4px 16px rgba(255,210,0,.3)' }}
             >
               {loading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
               {loading ? 'Starting payment...' : `Pay ${formatTZS(selectedPlan.price)} for ${selectedPlan.label}`}
@@ -218,8 +219,8 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-red-500/40 bg-red-500/10">
               <Loader2 size={26} className="animate-spin text-red-400" />
             </div>
-            <h3 className="mt-4 text-lg font-bold">Check your phone</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-gray-400">
+            <h3 className="mt-4 text-lg font-bold text-[#0F2C4D]">Check your phone</h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-[#6B7280]">
               Approve the {formatTZS(selectedPlan.price)} payment prompt on {normalizePhone(phone) || phone} to complete your {selectedPlan.label} payment.
             </p>
             {demo && <p className="mt-3 text-xs text-yellow-400">Demo mode: payment will be recorded for admin approval.</p>}
@@ -235,8 +236,8 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-yellow-500/40 bg-yellow-500/10 text-yellow-400">
               <Clock size={26} />
             </div>
-            <h3 className="mt-4 text-lg font-bold">Waiting for admin approval</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-gray-400">
+            <h3 className="mt-4 text-lg font-bold text-[#0F2C4D]">Waiting for admin approval</h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-[#6B7280]">
               Your payment has been received. The admin will confirm your {selectedPlan.label} subscription before access is unlocked.
             </p>
             {orderId && <p className="mt-3 text-[10px] font-mono text-gray-600">Order: {orderId}</p>}
@@ -247,11 +248,11 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
               <button
                 onClick={handleCheckApproval}
                 disabled={loading}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold hover:bg-red-700 disabled:opacity-60"
+                className="rounded-xl bg-[#FFD200] px-4 py-2 text-sm font-bold text-[#0F2C4D] hover:bg-[#FFE54B] disabled:opacity-60"
               >
                 {loading ? 'Checking...' : 'Check approval'}
               </button>
-              <button onClick={closeModal} className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-300 hover:bg-gray-700">
+              <button onClick={closeModal} className="rounded-xl bg-[#1B3A5C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F2C4D]">
                 Close
               </button>
             </div>
@@ -263,11 +264,11 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-600/20 text-green-400">
               <Check size={28} />
             </div>
-            <h3 className="mt-4 text-lg font-bold">Subscription active</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-gray-400">
+            <h3 className="mt-4 text-lg font-bold text-[#0F2C4D]">Subscription active</h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-[#6B7280]">
               Your {selectedPlan.label} plan is now active. Enjoy all premium channels.
             </p>
-            <button onClick={closeModal} className="mt-6 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold hover:bg-red-700">
+            <button onClick={closeModal} className="mt-6 rounded-xl bg-[#FFD200] px-5 py-2.5 text-sm font-bold text-[#0F2C4D] hover:bg-[#FFE54B]">
               Start watching
             </button>
           </div>

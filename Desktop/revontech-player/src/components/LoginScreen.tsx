@@ -33,103 +33,104 @@ export default function LoginScreen({ onAuth }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-950 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#F5F7FA] px-4" style={{ fontFamily: 'Poppins, sans-serif' }}>
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-600">
-            <Tv2 size={28} />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1B3A5C] shadow-lg" style={{ boxShadow: '0 8px 24px rgba(27,58,92,.2)' }}>
+            <Tv2 size={30} className="text-[#FFD200]" />
           </div>
-          <h1 className="text-3xl font-black text-white">
-            <span className="text-red-500">KI</span>TONGA TV
+          <h1 className="text-3xl font-extrabold text-[#0F2C4D]" style={{ fontWeight: 800 }}>
+            KITONGA<span className="text-[#FFD200]"> TV</span>
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-[#6B7280] font-medium">
             {mode === 'login' ? 'Sign in to watch live TV' : 'Create your account to start watching'}
           </p>
         </div>
 
-        <div className="mb-4 flex rounded-xl border border-gray-800 bg-gray-900 p-1 text-sm">
+        <div className="mb-4 flex rounded-2xl border border-[#E5E7EB] bg-white p-1 text-sm shadow-sm">
           <button
             type="button"
             onClick={() => { setMode('login'); setError('') }}
-            className={`flex-1 rounded-lg py-2 font-semibold transition-colors ${mode === 'login' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'}`}
+            className={`flex-1 rounded-xl py-2.5 font-semibold transition-all ${mode === 'login' ? 'bg-[#1B3A5C] text-white shadow-md' : 'text-[#6B7280] hover:text-[#0F2C4D]'}`}
           >
             Sign in
           </button>
           <button
             type="button"
             onClick={() => { setMode('signup'); setError('') }}
-            className={`flex-1 rounded-lg py-2 font-semibold transition-colors ${mode === 'signup' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'}`}
+            className={`flex-1 rounded-xl py-2.5 font-semibold transition-all ${mode === 'signup' ? 'bg-[#1B3A5C] text-white shadow-md' : 'text-[#6B7280] hover:text-[#0F2C4D]'}`}
           >
             Create account
           </button>
         </div>
 
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-gray-800 bg-gray-900 p-6">
+        <form onSubmit={submit} className="space-y-4 rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-lg" style={{ boxShadow: '0 4px 24px rgba(27,58,92,.08)' }}>
           {mode === 'signup' && (
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-400">Name</label>
-              <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 focus-within:border-red-500/60">
-                <User size={16} className="text-gray-500" />
+              <label className="mb-1 block text-xs font-semibold text-[#6B7280]">Name</label>
+              <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2.5 focus-within:border-[#1B3A5C] transition-colors">
+                <User size={16} className="text-[#9CA3AF]" />
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full bg-transparent text-sm text-white outline-none placeholder-gray-600"
+                  className="w-full bg-transparent text-sm text-[#1A1A2E] outline-none placeholder-[#9CA3AF]"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-gray-400">Email (Gmail)</label>
-            <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 focus-within:border-red-500/60">
-              <Mail size={16} className="text-gray-500" />
+            <label className="mb-1 block text-xs font-semibold text-[#6B7280]">Email (Gmail)</label>
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2.5 focus-within:border-[#1B3A5C] transition-colors">
+              <Mail size={16} className="text-[#9CA3AF]" />
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@gmail.com"
                 autoComplete="email"
-                className="w-full bg-transparent text-sm text-white outline-none placeholder-gray-600"
+                className="w-full bg-transparent text-sm text-[#1A1A2E] outline-none placeholder-[#9CA3AF]"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-gray-400">Password</label>
-            <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2.5 focus-within:border-red-500/60">
-              <Lock size={16} className="text-gray-500" />
+            <label className="mb-1 block text-xs font-semibold text-[#6B7280]">Password</label>
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2.5 focus-within:border-[#1B3A5C] transition-colors">
+              <Lock size={16} className="text-[#9CA3AF]" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                className="w-full bg-transparent text-sm text-white outline-none placeholder-gray-600"
+                className="w-full bg-transparent text-sm text-[#1A1A2E] outline-none placeholder-[#9CA3AF]"
               />
             </div>
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-700 bg-red-900/40 p-3 text-xs text-red-300">{error}</div>
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">{error}</div>
           )}
 
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 py-3 text-sm font-bold transition-colors hover:bg-red-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFD200] py-3 text-sm font-bold text-[#0F2C4D] transition-all hover:bg-[#FFE54B] disabled:opacity-60"
+            style={{ boxShadow: '0 4px 16px rgba(255,210,0,.3)' }}
           >
             {loading && <Loader2 size={16} className="animate-spin" />}
             {loading ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-[11px] text-gray-600">
+        <p className="mt-4 text-center text-[11px] text-[#9CA3AF]">
           Use your Gmail or any email address. Paid channels require an active subscription.
         </p>
         <div className="mt-2 text-center">
-          <a href="/admin" className="text-[11px] text-gray-600 hover:text-gray-400">Admin login</a>
+          <a href="/admin" className="text-[11px] text-[#6B7280] hover:text-[#1B3A5C] transition-colors">Admin login</a>
         </div>
       </div>
     </div>

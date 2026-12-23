@@ -116,37 +116,38 @@ export default function App() {
 
   if (showAdmin && !authed) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F7FA]" style={{ fontFamily: 'Poppins, sans-serif' }}>
         <div className="w-full max-w-sm mx-4">
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-black text-white mb-1">
-              <span className="text-red-500">KI</span>TONGA TV
+            <h1 className="text-3xl font-extrabold text-[#0F2C4D]" style={{ fontWeight: 800 }}>
+              <span className="text-[#FFD200] bg-[#1B3A5C] px-1.5 rounded-lg">KI</span>TONGA TV
             </h1>
-            <p className="text-gray-500 text-sm">Admin Panel</p>
+            <p className="text-[#6B7280] text-sm font-medium mt-1">Admin Panel</p>
           </div>
-          <form onSubmit={handleAdminLogin} className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
+          <form onSubmit={handleAdminLogin} className="bg-white border border-[#E5E7EB] rounded-3xl p-6 space-y-4 shadow-lg" style={{ boxShadow: '0 4px 24px rgba(27,58,92,.08)' }}>
             <div>
-              <label className="block text-xs font-semibold text-gray-400 mb-1">Username</label>
+              <label className="block text-xs font-semibold text-[#6B7280] mb-1">Username</label>
               <input type="text" value={user} onChange={(e) => setUser(e.target.value)}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500/50"
+                className="w-full bg-[#F5F7FA] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-sm text-[#1A1A2E] focus:outline-none focus:border-[#1B3A5C] transition-colors"
                 placeholder="Enter username" autoComplete="username" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-400 mb-1">Password</label>
+              <label className="block text-xs font-semibold text-[#6B7280] mb-1">Password</label>
               <input type="password" value={pass} onChange={(e) => setPass(e.target.value)}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500/50"
+                className="w-full bg-[#F5F7FA] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-sm text-[#1A1A2E] focus:outline-none focus:border-[#1B3A5C] transition-colors"
                 placeholder="Enter password" autoComplete="current-password" />
             </div>
             {loginError && (
-              <p className="text-red-400 text-sm text-center">{loginError}</p>
+              <p className="text-red-500 text-sm text-center font-medium">{loginError}</p>
             )}
             <button type="submit"
-              className="w-full bg-red-600 hover:bg-red-700 text-white rounded-lg py-2.5 text-sm font-bold transition-colors">
+              className="w-full bg-[#FFD200] hover:bg-[#FFE54B] text-[#0F2C4D] rounded-xl py-2.5 text-sm font-bold transition-colors"
+              style={{ boxShadow: '0 4px 16px rgba(255,210,0,.3)' }}>
               Login
             </button>
           </form>
           <div className="text-center mt-4">
-            <a href="/" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">
+            <a href="/" className="text-[#6B7280] hover:text-[#1B3A5C] text-sm font-medium transition-colors">
               Back to Home
             </a>
           </div>
@@ -195,11 +196,11 @@ export default function App() {
     <>
       <ChannelGrid channels={channels} onPlay={handlePlay} />
 
-      <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full border border-gray-700 bg-gray-950/90 py-1.5 pl-4 pr-1.5 text-xs text-gray-300 shadow-xl backdrop-blur">
-        <span className="max-w-[160px] truncate">{account.email}</span>
+      <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white py-1.5 pl-4 pr-1.5 text-xs text-[#6B7280] shadow-lg" style={{ fontFamily: 'Poppins, sans-serif' }}>
+        <span className="max-w-[160px] truncate font-medium">{account.email}</span>
         <button
           onClick={handleUserLogout}
-          className="rounded-full bg-gray-800 px-3 py-1 font-semibold text-gray-300 transition-colors hover:bg-red-600 hover:text-white"
+          className="rounded-full bg-[#1B3A5C] px-3 py-1 font-semibold text-white transition-colors hover:bg-[#0F2C4D]"
         >
           Logout
         </button>
@@ -207,7 +208,8 @@ export default function App() {
 
       <button
         onClick={() => { setPendingChannel(null); setShowSubscribe(true) }}
-        className="fixed bottom-5 right-5 z-40 rounded-full border border-red-500/40 bg-gray-950/90 px-4 py-2.5 text-xs font-bold text-white shadow-xl backdrop-blur transition-colors hover:bg-red-600"
+        className="fixed bottom-5 right-5 z-40 rounded-full bg-[#FFD200] px-5 py-2.5 text-xs font-bold text-[#0F2C4D] shadow-lg transition-all hover:bg-[#FFE54B]"
+        style={{ fontFamily: 'Poppins, sans-serif', boxShadow: '0 4px 16px rgba(255,210,0,.35)' }}
       >
         {subscribed ? `Premium · ${daysLeft}d left` : 'Subscribe'}
       </button>

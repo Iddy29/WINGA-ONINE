@@ -47,6 +47,26 @@ function makeScreenTexture(channel: Channel | undefined, on: boolean, onReady: (
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 1024, 640)
 
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+
+  if (on && channel) {
+    drawHud(ctx, channel)
+  }
+
+  if (!on) {
+    ctx.fillStyle = 'rgba(0,0,0,.42)'
+    ctx.fillRect(0, 0, 1024, 640)
+    ctx.fillStyle = '#9d7564'
+    ctx.font = '700 35px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('PRESS REMOTE', 512, 342)
+    texture.needsUpdate = true
+    onReady(texture)
+    return texture
+  }
+
   if (on && channel?.iconUrl) {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -54,33 +74,29 @@ function makeScreenTexture(channel: Channel | undefined, on: boolean, onReady: (
       const scale = Math.max(1024 / img.width, 560 / img.height)
       const w = img.width * scale
       const h = img.height * scale
-      ctx.drawImage(img, (1024 - w) / 2, (560 - h) / 2, w, h)
-      drawHud(ctx, channel)
+      ctx.drawImage(img, (1024 - w) / 2, (560 - h) / 2 + 40, w, h)
       texture.needsUpdate = true
       onReady(texture)
     }
-    img.src = channel.iconUrl
-  }
-  if (on) {
-    if (!channel?.iconUrl) {
+    img.onerror = () => {
       ctx.fillStyle = '#f6eee6'
       ctx.font = '700 58px system-ui, sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText('KITONGA TV', 512, 315)
+      ctx.fillText('KITONGA TV', 512, 330)
+      texture.needsUpdate = true
+      onReady(texture)
     }
-    if (channel) drawHud(ctx, channel)
-  } else {
-    ctx.fillStyle = 'rgba(0,0,0,.42)'
-    ctx.fillRect(0, 0, 1024, 640)
-    ctx.fillStyle = '#9d7564'
-    ctx.font = '700 35px system-ui, sans-serif'
+    const b64 = btoa(channel.iconUrl).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    img.src = `/api/proxy/${b64}`
+  } else if (on) {
+    ctx.fillStyle = '#f6eee6'
+    ctx.font = '700 58px system-ui, sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText('PRESS REMOTE', 512, 342)
+    ctx.fillText('KITONGA TV', 512, 330)
+    texture.needsUpdate = true
+    onReady(texture)
   }
 
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
   return texture
 }
 

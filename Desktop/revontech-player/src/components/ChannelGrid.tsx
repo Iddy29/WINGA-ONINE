@@ -71,7 +71,6 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
             />
             <span className="search-shortcut">LIVE TV</span>
           </label>
-          <div className="header-live"><span className="live-dot" /> Your screen, your world</div>
         </div>
       </header>
 

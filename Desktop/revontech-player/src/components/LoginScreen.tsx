@@ -68,7 +68,7 @@ export default function LoginScreen({ onAuth }: Props) {
           {mode === 'signup' && (
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#92939a]">Name</label>
-              <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#0d0e11] px-3 py-2.5 focus-within:border-[#1B3A5C] transition-colors">
+              <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#0d0e11] px-3 py-2.5 focus-within:border-[#e5573f] transition-colors">
                 <User size={16} className="text-[#777980]" />
                 <input
                   type="text"
@@ -83,7 +83,7 @@ export default function LoginScreen({ onAuth }: Props) {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#92939a]">Email (Gmail)</label>
-            <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#0d0e11] px-3 py-2.5 focus-within:border-[#1B3A5C] transition-colors">
+            <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#0d0e11] px-3 py-2.5 focus-within:border-[#e5573f] transition-colors">
               <Mail size={16} className="text-[#777980]" />
               <input
                 type="email"
@@ -98,7 +98,7 @@ export default function LoginScreen({ onAuth }: Props) {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#92939a]">Password</label>
-            <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#0d0e11] px-3 py-2.5 focus-within:border-[#1B3A5C] transition-colors">
+            <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#0d0e11] px-3 py-2.5 focus-within:border-[#e5573f] transition-colors">
               <Lock size={16} className="text-[#777980]" />
               <input
                 type="password"
@@ -130,7 +130,7 @@ export default function LoginScreen({ onAuth }: Props) {
           Use your Gmail or any email address. Paid channels require an active subscription.
         </p>
         <div className="mt-2 text-center">
-          <a href="/admin" className="text-[11px] text-[#92939a] hover:text-[#1B3A5C] transition-colors">Admin login</a>
+          <a href="/admin" className="text-[11px] text-[#92939a] hover:text-[#e5573f] transition-colors">Admin login</a>
         </div>
       </div>
     </div>

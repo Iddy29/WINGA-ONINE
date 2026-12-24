@@ -147,7 +147,7 @@ export default function App() {
             </button>
           </form>
           <div className="text-center mt-4">
-            <a href="/" className="text-[#6B7280] hover:text-[#1B3A5C] text-sm font-medium transition-colors">
+            <a href="/" className="text-[#6B7280] hover:text-[#e5573f] text-sm font-medium transition-colors">
               Back to Home
             </a>
           </div>

@@ -144,7 +144,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
         <div className="flex items-start justify-between gap-4 border-b border-[#2a2b30] p-5">
           <div>
             <h2 className="text-xl font-extrabold text-[#f7f5f2]" style={{ fontWeight: 800 }}>
-              <span className="text-[#e5573f] bg-[#1B3A5C] px-1.5 rounded-lg">PREMIUM</span> Subscription
+              <span className="text-[#e5573f] bg-[#0d0e11] px-1.5 rounded-lg">PREMIUM</span> Subscription
             </h2>
             <p className="mt-1 text-xs text-[#92939a] font-medium">
               {channelName ? `Unlock "${channelName}" and every premium channel.` : 'Unlock every premium channel on Kitonga TV.'}
@@ -166,7 +166,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
                     type="button"
                     onClick={() => setPlan(option.id)}
                     className={`rounded-2xl border p-4 text-left transition-all ${
-                      selected ? 'border-[#1B3A5C] bg-[#E8F0F7] shadow-md' : 'border-[#2a2b30] bg-[#1b1c20] hover:border-[#C5D5E8]'
+                      selected ? 'border-[#e5573f] bg-[rgba(229,87,63,.1)] shadow-md' : 'border-[#2a2b30] bg-[#1b1c20] hover:border-[#3a3b40]'
                     }`}
                   >
                     <span className="block text-[11px] font-semibold text-[#92939a]">{option.label}</span>
@@ -179,7 +179,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
             <div className="mt-5">
               <label className="mb-1 block text-xs font-semibold text-gray-400">Mobile money number</label>
-              <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#151619] px-3 py-2.5 focus-within:border-[#1B3A5C]">
+              <div className="flex items-center gap-2 rounded-xl border border-[#2a2b30] bg-[#151619] px-3 py-2.5 focus-within:border-[#e5573f]">
                 <Smartphone size={16} className="text-[#9CA3AF]" />
                 <input
                   type="tel"
@@ -252,7 +252,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
               >
                 {loading ? 'Checking...' : 'Check approval'}
               </button>
-              <button onClick={closeModal} className="rounded-xl bg-[#1B3A5C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F2C4D]">
+              <button onClick={closeModal} className="rounded-xl bg-[#1b1c20] px-4 py-2 text-sm font-semibold text-[#f7f5f2] hover:bg-[#0d0e11]2C4D]">
                 Close
               </button>
             </div>

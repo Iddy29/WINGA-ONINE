@@ -51,8 +51,6 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
     const matchesCategory = selectedCategory === 'All' || channel.category === selectedCategory
     return matchesSearch && matchesCategory
   })
-  const featured = availableChannels.find((channel) => channel.category === 'Sport') ?? availableChannels[0]
-
   return (
     <div className="tv-app">
       <header className="site-header">
@@ -87,27 +85,6 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
             <div className="channel-count"><strong>{availableChannels.length}</strong><span>channels to explore</span></div>
           </div>
         </HeroStage>
-
-        {featured && !search && selectedCategory === 'All' && (
-          <section className="featured-card" aria-label="Featured channel">
-            <div className="featured-backdrop" style={featured.iconUrl ? { backgroundImage: `url(${JSON.stringify(featured.iconUrl).slice(1, -1)})` } : undefined} />
-            <div className="featured-shade" />
-            <div className="featured-content">
-              <div className="featured-label"><span className="live-dot" /> ON AIR NOW <span className="label-divider">/</span> EDITOR&apos;S PICK</div>
-              <span className="featured-category">{featured.category} · FEATURED CHANNEL</span>
-              <h2>{featured.name}</h2>
-              <p>Make yourself at home. Your next great watch is just one click away.</p>
-              <button className="watch-button" onClick={() => onPlay(featured)}>
-                <Play size={17} fill="currentColor" /> Watch channel
-              </button>
-            </div>
-            <div className="featured-art" aria-hidden="true">
-              {featured.iconUrl ? <img src={featured.iconUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '18px' }} /> : <Tv2 size={64} />}
-              <span><span className="live-dot" /> ON AIR</span>
-            </div>
-            <div className="featured-number" aria-hidden="true">01</div>
-          </section>
-        )}
 
         <section className="browse-section" aria-label="Browse channels">
           <div className="browse-heading">

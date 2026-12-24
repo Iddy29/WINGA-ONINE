@@ -29,8 +29,10 @@ interface Runtime {
   pressing: boolean
   pressPhase: number
   frameId: number
-  paint: (channel: Channel | undefined, on: boolean) => void
-}
+    paint: (channel: Channel | undefined, on: boolean) => void
+    logoPlane: THREE.Mesh
+    logoMaterial: THREE.MeshBasicMaterial
+  }
 
 function material(color: string, roughness = 0.72, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness, ...extra })
@@ -68,26 +70,9 @@ function makeScreenTexture(channel: Channel | undefined, on: boolean, onReady: (
   }
 
   if (on && channel?.iconUrl) {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => {
-      const scale = Math.max(1024 / img.width, 560 / img.height)
-      const w = img.width * scale
-      const h = img.height * scale
-      ctx.drawImage(img, (1024 - w) / 2, (560 - h) / 2 + 40, w, h)
-      texture.needsUpdate = true
-      onReady(texture)
-    }
-    img.onerror = () => {
-      ctx.fillStyle = '#f6eee6'
-      ctx.font = '700 58px system-ui, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText('KITONGA TV', 512, 330)
-      texture.needsUpdate = true
-      onReady(texture)
-    }
-    const b64 = btoa(channel.iconUrl).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    img.src = `/api/proxy/${b64}`
+    // Logo is drawn on a separate rotating plane — skip here
+    texture.needsUpdate = true
+    onReady(texture)
   } else if (on) {
     ctx.fillStyle = '#f6eee6'
     ctx.font = '700 58px system-ui, sans-serif'
@@ -98,6 +83,30 @@ function makeScreenTexture(channel: Channel | undefined, on: boolean, onReady: (
   }
 
   return texture
+}
+
+function makeLogoTexture(channel: Channel | undefined, onReady: (texture: THREE.CanvasTexture | null) => void) {
+  if (!channel?.iconUrl) { onReady(null); return }
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.onload = () => {
+    const scale = Math.min(512 / img.width, 512 / img.height) * 0.85
+    const w = img.width * scale
+    const h = img.height * scale
+    ctx.clearRect(0, 0, 512, 512)
+    ctx.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 4
+    onReady(texture)
+  }
+  img.onerror = () => onReady(null)
+  const b64 = btoa(channel.iconUrl).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  img.src = `/api/proxy/${b64}`
 }
 
 function drawHud(ctx: CanvasRenderingContext2D, channel: Channel) {
@@ -508,6 +517,15 @@ export default function Hero3DScene({ active, screenOn, pressing, pressId, onPre
     screen.name = 'channel-screen'
     screen.position.set(0, 2.76, 0.139)
     tv.add(screen)
+
+    // Rotating logo plane — sits just in front of the TV screen
+    const logoMaterial = new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, opacity: 0 })
+    const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.0), logoMaterial)
+    logoPlane.name = 'logo-plane'
+    logoPlane.position.set(0, 2.76, 0.16)
+    logoPlane.visible = false
+    tv.add(logoPlane)
+
     const screenFadeMaterial = new THREE.MeshBasicMaterial({ color: '#05070a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
     const screenFade = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 2.16), screenFadeMaterial)
     screenFade.name = 'screen-fade'
@@ -684,11 +702,36 @@ export default function Hero3DScene({ active, screenOn, pressing, pressId, onPre
           loadedTexture.dispose()
         }
       })
-      // Show the new channel's HUD immediately; the artwork fills in when it finishes loading.
       apply(texture)
+
+      // Load rotating logo on the TV screen
+      if (on && channel?.iconUrl && runtimeRef.current?.logoPlane) {
+        makeLogoTexture(channel, (logoTex) => {
+          if (!runtimeRef.current?.logoMaterial || !runtimeRef.current?.logoPlane) return
+          const old = runtimeRef.current.logoMaterial.map
+          if (logoTex) {
+            runtimeRef.current.logoMaterial.map = logoTex
+            runtimeRef.current.logoMaterial.opacity = 0
+            runtimeRef.current.logoPlane.visible = true
+            const fadeIn = () => {
+              if (!runtimeRef.current?.logoMaterial) return
+              runtimeRef.current.logoMaterial.opacity = Math.min(1, runtimeRef.current.logoMaterial.opacity + 0.05)
+              if (runtimeRef.current.logoMaterial.opacity < 1) requestAnimationFrame(fadeIn)
+            }
+            fadeIn()
+          } else {
+            runtimeRef.current.logoPlane.visible = false
+          }
+          runtimeRef.current.logoMaterial.needsUpdate = true
+          if (old && old !== logoTex) old.dispose()
+        })
+      } else if (runtimeRef.current?.logoPlane) {
+        runtimeRef.current.logoPlane.visible = false
+        runtimeRef.current.logoMaterial.opacity = 0
+      }
     }
 
-    runtimeRef.current = { scene, camera, screen, screenFadeMaterial, screenFadeTarget: 0, remote, thumb, pressButton, led: remoteLed, warm, renderer, screenOn: screenOnRef.current, pressing: false, pressPhase: 0, frameId: 0, paint }
+    runtimeRef.current = { scene, camera, screen, screenFadeMaterial, screenFadeTarget: 0, remote, thumb, pressButton, led: remoteLed, warm, renderer, screenOn: screenOnRef.current, pressing: false, pressPhase: 0, frameId: 0, paint, logoPlane, logoMaterial }
     paint(activeRef.current, screenOnRef.current)
     frameId = window.requestAnimationFrame(animate)
     runtimeRef.current.frameId = frameId

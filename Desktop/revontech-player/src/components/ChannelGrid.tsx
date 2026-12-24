@@ -102,7 +102,7 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
               </button>
             </div>
             <div className="featured-art" aria-hidden="true">
-              {featured.iconUrl ? <img src={featured.iconUrl} alt="" /> : <Tv2 size={64} />}
+              {featured.iconUrl ? <img src={featured.iconUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '18px' }} /> : <Tv2 size={64} />}
               <span><span className="live-dot" /> ON AIR</span>
             </div>
             <div className="featured-number" aria-hidden="true">01</div>
@@ -155,14 +155,15 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
                   aria-label={`Watch ${channel.name}, ${channel.category}${channel.requiresPayment ? ', premium' : ''}`}
                 >
                   <span className="channel-art">
-                    {channel.iconUrl ? (
+                    <Tv2 size={36} strokeWidth={1.2} className="channel-art-fallback" />
+                    {channel.iconUrl && (
                       <img
                         src={channel.iconUrl}
                         alt=""
                         loading="lazy"
-                        onError={(event) => { event.currentTarget.style.visibility = 'hidden' }}
+                        onError={(event) => { event.currentTarget.style.display = 'none' }}
                       />
-                    ) : <Tv2 size={31} strokeWidth={1.4} />}
+                    )}
                     <span className="card-play"><Play size={16} fill="currentColor" /></span>
                     {channel.requiresPayment && <span className="premium-tag">PREMIUM</span>}
                     <span className="card-index">{String(index + 1).padStart(2, '0')}</span>

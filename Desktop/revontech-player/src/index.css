@@ -76,7 +76,7 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .header-live { display: flex; align-items: center; gap: 8px; margin-left: auto; color: rgba(255,255,255,.8); font-size: 12px; font-weight: 500; }
 .live-dot { width: 8px; height: 8px; background: #FFD21C; border-radius: 50%; }
-@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+/* pulse removed */
 
 /* ===== Page Content ===== */
 .page-content { max-width: 1340px; margin: auto; padding: 0 36px; }
@@ -169,7 +169,7 @@ button { cursor: pointer; border: 0; background: none; }
   transition: all .2s ease;
 }
 .category-button:hover { background: var(--bg-alt); color: #FFD21C; border-color: rgba(255, 210, 28, .2); }
-.category-button.is-selected { border-color: #FFD21C; background: rgba(255, 210, 28, .08); color: #FFD21C; box-shadow: 0 2px 12px rgba(255, 210, 28, .12); }
+.category-button.is-selected { border-color: #FFD21C; background: rgba(255, 210, 28, .08); color: #FFD21C; }
 .category-button.is-selected svg { color: #FFD21C; }
 
 /* ===== Channel Grid ===== */
@@ -237,9 +237,9 @@ button { cursor: pointer; border: 0; background: none; }
   background: #FFD21C; color: #080B12;
   border-radius: 999px; font-size: 13px; font-weight: 700;
   transition: transform .2s ease, box-shadow .2s ease;
-  box-shadow: 0 4px 16px rgba(255, 210, 28, .25);
+  box-shadow: none;
 }
-.premium-banner-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255, 210, 28, .35); }
+.premium-banner-btn:hover { transform: translateY(-2px); }
 
 /* ===== Footer ===== */
 .site-footer { min-height: 80px; margin-top: 48px; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 11px; font-weight: 500; padding: 24px 0; }

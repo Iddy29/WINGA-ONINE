@@ -75,7 +75,7 @@ button { cursor: pointer; border: 0; background: none; }
   background: rgba(255,255,255,.08); border-radius: 6px;
 }
 .header-live { display: flex; align-items: center; gap: 8px; margin-left: auto; color: rgba(255,255,255,.8); font-size: 12px; font-weight: 500; }
-.live-dot { width: 8px; height: 8px; background: var(--yellow); border-radius: 50%; box-shadow: 0 0 8px rgba(255,210,0,.6); animation: pulse 2s infinite; }
+.live-dot { width: 8px; height: 8px; background: #FFD21C; border-radius: 50%; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
 
 /* ===== Page Content ===== */
@@ -97,7 +97,7 @@ button { cursor: pointer; border: 0; background: none; }
 .stage-visual { position: absolute; z-index: 1; right: 0; top: 0; width: 72%; height: 100%; overflow: hidden; isolation: isolate; }
 .three-host { position: absolute; inset: 0; overflow: hidden; touch-action: manipulation; }
 .three-host canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: 0; }
-.scene-lights { position: absolute; inset: 0; background: radial-gradient(ellipse at 84% 31%, rgba(255,210,0,.18), transparent 28%), radial-gradient(ellipse at 52% 87%, rgba(46,90,138,.16), transparent 39%); pointer-events: none; }
+.scene-lights { position: absolute; inset: 0; pointer-events: none; }
 .scene-caption { position: absolute; z-index: 4; right: 24px; bottom: 16px; color: rgba(255,255,255,.7); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-align: right; }
 .stage-inner { position: relative; z-index: 4; display: flex; align-items: center; width: 100%; }
 
@@ -194,7 +194,7 @@ button { cursor: pointer; border: 0; background: none; }
 .channel-art-fallback { z-index: 0; opacity: .15; }
 .card-play { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; transform: translate(-50%, -42%) scale(.8); display: grid; place-items: center; border: 1.5px solid rgba(255, 255, 255, .35); border-radius: 50%; background: rgba(8, 11, 18, .8); color: #fff; opacity: 0; transition: opacity .2s ease, transform .2s ease; z-index: 2; }
 .channel-card:hover .card-play, .channel-card:focus-visible .card-play { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.premium-tag { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border: 1px solid rgba(255, 48, 56, .45); border-radius: 5px; background: rgba(255, 48, 56, .12); color: #FF3038; font-size: 8px; font-weight: 700; letter-spacing: .05em; z-index: 2; }
+.premium-tag { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border: 1px solid rgba(255, 48, 56, .4); border-radius: 5px; background: rgba(255, 48, 56, .1); color: #FF3038; font-size: 8px; font-weight: 700; letter-spacing: .05em; z-index: 2; }
 .card-index { position: absolute; right: 7px; top: 6px; color: rgba(255, 255, 255, .25); font-family: 'Poppins'; font-size: 11px; font-weight: 600; z-index: 2; }
 .channel-info { min-height: 58px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 11px 13px; border-top: 1px solid rgba(40, 50, 68, .4); }
 .channel-title { overflow: hidden; color: var(--text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

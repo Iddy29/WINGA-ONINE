@@ -5,7 +5,8 @@ import {
   Clapperboard,
   Compass,
   Film,
-  Flame,
+  Heart,
+  Mountain,
   Music2,
   Newspaper,
   Play,
@@ -31,9 +32,9 @@ const categoryIcons: Record<string, typeof Tv2> = {
   Music: Music2,
   News: Newspaper,
   Kids: Baby,
-  Religion: Flame,
+  Religion: Heart,
   General: Tv2,
-  Wild: Flame,
+  Wild: Mountain,
   'FREE CHANNELS': Radio,
 }
 

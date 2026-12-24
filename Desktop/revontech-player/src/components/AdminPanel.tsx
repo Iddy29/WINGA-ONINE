@@ -270,19 +270,19 @@ export default function AdminPanel({ onLogout }: Props) {
 
         <div className="flex gap-2 mb-6">
           <button onClick={() => setActiveTab('token')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'token' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'token' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
             Token Dashboard
           </button>
           <button onClick={() => setActiveTab('channels')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'channels' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'channels' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
             Channel Manager
           </button>
           <button onClick={() => setActiveTab('api')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'api' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'api' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
             API Channels
           </button>
           <button onClick={() => setActiveTab('accounts')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'accounts' ? 'bg-[#1B3A5C] text-white shadow-md' : 'bg-[#F5F7FA] text-[#6B7280] hover:text-[#0F2C4D]'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'accounts' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
             Paid Accounts
           </button>
         </div>

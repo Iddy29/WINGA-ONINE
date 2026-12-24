@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --blue: #1B3A5C;
-  --blue-dark: #0F2C4D;
-  --blue-light: #2E5A8A;
-  --blue-soft: #E8F0F7;
-  --yellow: #FFD200;
-  --yellow-dark: #E6B800;
-  --bg: #FFFFFF;
-  --bg-alt: #F5F7FA;
-  --surface: #FFFFFF;
-  --text: #1A1A2E;
-  --text-muted: #6B7280;
-  --border: #E5E7EB;
-  --shadow: 0 4px 24px rgba(27, 58, 92, 0.08);
-  --shadow-hover: 0 8px 32px rgba(27, 58, 92, 0.14);
+  --blue: #0d0e11;
+  --blue-dark: #0a0b0e;
+  --blue-light: #d98771;
+  --blue-soft: rgba(229, 87, 63, .1);
+  --yellow: #e5573f;
+  --yellow-dark: #c44531;
+  --bg: #0d0e11;
+  --bg-alt: #151619;
+  --surface: #1b1c20;
+  --text: #f7f5f2;
+  --text-muted: #92939a;
+  --border: rgba(255, 255, 255, .085);
+  --shadow: 0 4px 24px rgba(0, 0, 0, .25);
+  --shadow-hover: 0 8px 32px rgba(0, 0, 0, .4);
   --radius: 22px;
   --radius-sm: 14px;
 
@@ -88,7 +88,7 @@ button { cursor: pointer; border: 0; background: none; }
   margin-top: 28px;
   overflow: hidden; isolation: isolate;
   border-radius: var(--radius);
-  background: radial-gradient(70% 90% at 74% 48%, #1a3a5c 0%, #0f2c4d 58%, #0a1f38 100%);
+  background: radial-gradient(70% 90% at 74% 48%, #151619 0%, #0d0e11 58%, #08090c 100%);
 }
 .hero-stage::after {
   content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;

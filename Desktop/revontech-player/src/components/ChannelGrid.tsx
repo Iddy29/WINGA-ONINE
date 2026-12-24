@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import {
-  Baby, Bell, ChevronRight, Circle, Crown, Film, HelpCircle, Home,
-  Music2, Newspaper, Play, Radio, Search, Settings, Sparkles,
+  Baby, Bell, Circle, Crown, Film, HelpCircle, Home,
+  Menu, Music2, Newspaper, Play, Radio, Search, Settings, Sparkles,
   Trophy, Tv, Tv2, User,
 } from 'lucide-react'
 import type { Channel } from '../lib/types'
+import HeroStage from './HeroStage'
 
 interface Props {
   channels: Channel[]
@@ -32,6 +33,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
   const [search, setSearch] = useState('')
   const [activeNav, setActiveNav] = useState('all')
   const [activePill, setActivePill] = useState('All')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   const availableChannels = channels.filter(
     (ch) => ch.isActive && ch.visibleOnWebsite !== false,
@@ -52,7 +54,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
   return (
     <div className="app-layout">
       {/* ===== Sidebar ===== */}
-      <aside className="sidebar">
+      <aside className={`sidebar${sidebarOpen ? '' : ' collapsed'}`}>
         <div className="sidebar-logo">
           <span className="sidebar-logo-icon"><Tv2 size={20} /></span>
           <span className="sidebar-logo-text">KITONGA<span>TV</span></span>
@@ -113,6 +115,9 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
       <main className="main-area">
         {/* Top Bar */}
         <header className="topbar">
+          <button className="topbar-menu" onClick={() => setSidebarOpen(!sidebarOpen)}>
+            <Menu size={22} />
+          </button>
           <div className="topbar-search">
             <Search size={18} className="topbar-search-icon" />
             <input
@@ -135,40 +140,21 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
         </header>
 
         <div className="main-scroll">
-          {/* Hero Banner */}
+          {/* 3D Hero Stage with TV animation */}
           {featured && (
-            <section className="hero-banner">
-              <div className="hero-banner-bg" style={featured.iconUrl ? { backgroundImage: `url(${featured.iconUrl})` } : undefined} />
-              <div className="hero-banner-shade" />
-              <div className="hero-banner-content">
-                <div className="hero-banner-live"><span className="hero-live-dot" /> LIVE NOW</div>
-                <h1 className="hero-banner-title">{featured.name}</h1>
-                <p className="hero-banner-desc">
-                  {featured.category} · Catch the latest action, stories and sounds — pick a channel and settle in.
-                </p>
-                <div className="hero-banner-actions">
+            <HeroStage channels={availableChannels}>
+              <div className="welcome-text">
+                <p className="welcome-eyebrow"><Radio size={14} /> Karibu</p>
+                <h1>ANGALIA TV <span>ONLINE</span></h1>
+                <p className="welcome-desc">Catch the latest action, stories and sounds — pick a channel and settle in.</p>
+                {featured && (
                   <button className="hero-watch-btn" onClick={() => onPlay(featured)}>
-                    <Play size={17} fill="currentColor" /> Watch Now
+                    <Play size={17} fill="currentColor" /> Watch {featured.name}
                   </button>
-                  <button className="hero-info-btn">
-                    More Info <ChevronRight size={15} />
-                  </button>
-                </div>
+                )}
               </div>
-              <div className="hero-banner-dots">
-                <span className="hero-dot active" />
-                <span className="hero-dot" />
-                <span className="hero-dot" />
-              </div>
-            </section>
+            </HeroStage>
           )}
-
-          {/* Welcome Text */}
-          <div className="welcome-text">
-            <p className="welcome-eyebrow"><Radio size={14} /> Karibu</p>
-            <h1>ANGALIA TV <span>ONLINE</span></h1>
-            <p className="welcome-desc">Catch the latest action, stories and sounds — pick a channel and settle in.</p>
-          </div>
 
           {/* Category Pills */}
           <nav className="cat-pills">

@@ -40,7 +40,9 @@ button { cursor: pointer; border: 0; background: none; }
   position: fixed; top: 0; left: 0; bottom: 0;
   z-index: 100;
   overflow-y: auto;
+  transition: transform .25s ease, width .25s ease;
 }
+.sidebar.collapsed { transform: translateX(-100%); }
 .sidebar::-webkit-scrollbar { width: 0; }
 .sidebar-logo {
   display: flex; align-items: center; gap: 10px;
@@ -103,17 +105,40 @@ button { cursor: pointer; border: 0; background: none; }
   flex: 1; margin-left: var(--sidebar-w);
   display: flex; flex-direction: column;
   min-height: 100vh;
+  transition: margin-left .25s ease;
 }
+.app-layout:has(.sidebar.collapsed) .main-area { margin-left: 0; }
+
+/* ===== Hero Stage (3D TV) ===== */
+.hero-stage { position: relative; display: flex; align-items: center; min-height: clamp(380px, 34vw, 460px); margin-bottom: 28px; overflow: hidden; isolation: isolate; border-radius: var(--radius); background: radial-gradient(70% 90% at 74% 48%, #0D1320 0%, #080B12 58%, #050810 100%); }
+.hero-stage::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, rgba(5,7,13,.96) 0%, rgba(5,7,13,.88) 32%, rgba(5,7,13,.5) 52%, rgba(5,7,13,.04) 72%); }
+.stage-visual { position: absolute; z-index: 1; right: 0; top: 0; width: 72%; height: 100%; overflow: hidden; isolation: isolate; }
+.three-host { position: absolute; inset: 0; overflow: hidden; touch-action: manipulation; }
+.three-host canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: 0; }
+.scene-lights { position: absolute; inset: 0; pointer-events: none; }
+.scene-caption { position: absolute; z-index: 4; right: 23px; bottom: 16px; color: rgba(244,222,211,.5); font-size: 8px; font-weight: 700; letter-spacing: .12em; text-align: right; }
+.stage-inner { position: relative; z-index: 4; display: flex; align-items: center; width: 100%; }
+.hero-stage .welcome-text { flex: 1; max-width: min(480px, 44%); padding: 44px 0 46px 44px; }
+.hero-stage .welcome-text h1 { font-size: clamp(30px, 4vw, 46px); color: #fff; }
+.hero-stage .welcome-text .welcome-desc { color: rgba(255,255,255,.6); }
+.hero-stage .hero-watch-btn { margin-top: 16px; }
 
 /* ===== Top Bar ===== */
 .topbar {
   height: 64px; flex-shrink: 0;
-  display: flex; align-items: center; gap: 20px;
+  display: flex; align-items: center; gap: 16px;
   padding: 0 28px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 50;
 }
+.topbar-menu {
+  display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 10px;
+  color: var(--text-muted); flex-shrink: 0;
+  transition: all .15s;
+}
+.topbar-menu:hover { background: var(--surface); color: var(--text); }
 .topbar-search {
   flex: 1; max-width: 560px;
   display: flex; align-items: center; gap: 10px;
@@ -220,7 +245,7 @@ button { cursor: pointer; border: 0; background: none; }
 .row-card-art {
   position: relative; aspect-ratio: 1.5;
   display: grid; place-items: center; overflow: hidden;
-  background: #080B14;
+  background: var(--surface);
 }
 .row-card-art > img { width: 100%; height: 100%; object-fit: contain; padding: 14px; }
 .row-card-fallback { color: #2a3140; opacity: .3; }
@@ -248,7 +273,7 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .row-card:hover .row-play-btn { opacity: 1; transform: translate(-50%,-50%) scale(1); }
 
-.row-card-info { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.row-card-info { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(26,34,53,.5); }
 .row-card-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-card-cat { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text-muted); font-weight: 500; }
 .row-red-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--red); flex-shrink: 0; }

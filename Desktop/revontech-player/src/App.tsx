@@ -194,7 +194,14 @@ export default function App() {
 
   return (
     <>
-      <ChannelGrid channels={channels} onPlay={handlePlay} />
+      <ChannelGrid
+        channels={channels}
+        onPlay={handlePlay}
+        onSubscribe={() => { setPendingChannel(null); setShowSubscribe(true) }}
+        userEmail={account.email}
+        daysLeft={daysLeft}
+        subscribed={subscribed}
+      />
 
       <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full border border-[#2a2b30] bg-[#0d0e11] py-1.5 pl-4 pr-1.5 text-xs text-[#92939a] shadow-lg" style={{ fontFamily: 'Poppins, sans-serif' }}>
         <span className="max-w-[160px] truncate font-medium">{account.email}</span>

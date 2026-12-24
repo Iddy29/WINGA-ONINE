@@ -78,8 +78,8 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
         <HeroStage channels={availableChannels}>
           <div className="welcome-row">
             <div>
-              <p className="eyebrow"><Radio size={15} aria-hidden="true" /> All your favorites, in one place</p>
-              <h1 id="welcome-title">A little more <span>entertainment.</span></h1>
+              <p className="eyebrow"><Radio size={15} aria-hidden="true" /> Welcome to</p>
+              <h1 id="welcome-title">ANGALIA TV <span>ONLINE</span></h1>
               <p>Catch the latest action, stories and sounds — pick a channel and settle in.</p>
             </div>
             <div className="channel-count"><strong>{availableChannels.length}</strong><span>channels to explore</span></div>

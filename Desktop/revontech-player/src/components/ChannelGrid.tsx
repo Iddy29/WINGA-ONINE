@@ -79,7 +79,7 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
         <HeroStage channels={availableChannels}>
           <div className="welcome-row">
             <div>
-              <p className="eyebrow"><Radio size={15} aria-hidden="true" /> Welcome to</p>
+              <p className="eyebrow"><Radio size={15} aria-hidden="true" /> Karibu</p>
               <h1 id="welcome-title">ANGALIA TV <span>ONLINE</span></h1>
               <p>Catch the latest action, stories and sounds — pick a channel and settle in.</p>
             </div>

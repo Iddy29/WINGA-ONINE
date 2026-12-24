@@ -194,7 +194,7 @@ button { cursor: pointer; border: 0; background: none; }
 .channel-art-fallback { z-index: 0; opacity: .2; }
 .card-play { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; transform: translate(-50%, -42%) scale(.8); display: grid; place-items: center; border: 1.5px solid rgba(255, 255, 255, .4); border-radius: 50%; background: rgba(13, 15, 18, .75); color: #fff; opacity: 0; transition: opacity .2s ease, transform .2s ease; z-index: 2; }
 .channel-card:hover .card-play, .channel-card:focus-visible .card-play { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.premium-tag { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border: 1px solid rgba(229, 87, 63, .25); border-radius: 6px; background: rgba(13, 15, 18, .85); color: var(--yellow); font-size: 8px; font-weight: 700; letter-spacing: .06em; z-index: 2; }
+.premium-tag { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border: 1px solid rgba(229, 87, 63, .5); border-radius: 6px; background: rgba(229, 87, 63, .15); color: #ff6b53; font-size: 8px; font-weight: 700; letter-spacing: .06em; z-index: 2; box-shadow: 0 0 8px rgba(229, 87, 63, .2); }
 .card-index { position: absolute; right: 7px; bottom: 6px; color: rgba(245, 245, 245, .35); font-family: 'Poppins'; font-size: 12px; font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, .5); z-index: 2; }
 .channel-info { min-height: 60px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 11px 13px; }
 .channel-title { overflow: hidden; color: var(--text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

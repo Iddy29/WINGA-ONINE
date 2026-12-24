@@ -14,6 +14,7 @@ import {
   Tv2,
   Trophy,
 } from 'lucide-react'
+import { Crown, Sparkles } from 'lucide-react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES } from '../lib/types'
 import HeroStage from './HeroStage'
@@ -141,9 +142,9 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
                         onError={(event) => { event.currentTarget.style.display = 'none' }}
                       />
                     )}
-                    <span className="card-play"><Play size={16} fill="currentColor" /></span>
-                    {channel.requiresPayment && <span className="premium-tag">PREMIUM</span>}
                     <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
+                    {channel.requiresPayment && <span className="premium-tag">PREMIUM</span>}
+                    <span className="card-play"><Play size={16} fill="currentColor" /></span>
                   </span>
                   <span className="channel-info">
                     <span className="channel-title">{channel.name}</span>
@@ -153,6 +154,19 @@ export default function ChannelGrid({ channels, onPlay }: Props) {
               ))}
             </div>
           )}
+        </section>
+
+        <section className="premium-banner">
+          <div className="premium-banner-inner">
+            <div className="premium-banner-icon"><Crown size={32} /></div>
+            <div className="premium-banner-text">
+              <h3>Angalia TV Premium</h3>
+              <p>Unlock all premium channels — sport, movies, and more. Plans from TZS 1,000/day.</p>
+            </div>
+            <button className="premium-banner-btn" onClick={() => {}}>
+              <Sparkles size={16} /> Upgrade Now
+            </button>
+          </div>
         </section>
 
         <footer className="site-footer">

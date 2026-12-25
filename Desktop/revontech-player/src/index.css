@@ -12,7 +12,7 @@
   --yellow-dark: #E6BD00;
   --red: #FF3038;
   --green: #22C55E;
-  --shadow: 0 2px 12px rgba(0,0,0,.3);
+  --shadow: none;
   --radius: 18px;
   --radius-sm: 12px;
   --sidebar-w: 248px;
@@ -239,9 +239,9 @@ button { cursor: pointer; border: 0; background: none; }
   flex: 0 0 190px; display: flex; flex-direction: column;
   border-radius: var(--radius); overflow: hidden;
   background: var(--surface); border: 1px solid var(--border);
-  transition: border-color .2s ease, transform .2s ease;
+  transition: border-color .2s ease;
 }
-.row-card:hover { border-color: rgba(255,212,0,.25); transform: translateY(-3px); }
+.row-card:hover { border-color: #FFD400; }
 
 .row-card-art {
   position: relative; aspect-ratio: 1.5;
@@ -329,7 +329,7 @@ button { cursor: pointer; border: 0; background: none; }
   .hero-banner-title { font-size: 22px; }
 }
 
-:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.row-card:focus-visible { outline: none; }
 
 /* ===== Subscription Modal ===== */
 .sub-modal {

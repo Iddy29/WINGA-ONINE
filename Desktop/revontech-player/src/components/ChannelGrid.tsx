@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Baby, Bell, Circle, Crown, Film, HelpCircle, Home,
+  Baby, Bell, ChevronRight, Circle, Crown, Film, HelpCircle, Home,
   Menu, Music2, Newspaper, Play, Radio, Search, Settings, Sparkles,
   Trophy, Tv, Tv2, User,
 } from 'lucide-react'
@@ -28,6 +28,25 @@ const sidebarCategories = [
 ]
 
 const categoryPills = ['All', 'Sport', 'Movie', 'Music', 'News', 'Kids', 'General']
+
+function ChannelCard({ ch, onPlay }: { ch: Channel; onPlay: (ch: Channel) => void }) {
+  return (
+    <button key={ch.id ?? ch.name} className="row-card" onClick={() => onPlay(ch)}>
+      <div className="row-card-image">
+        {ch.iconUrl ? (
+          <img src={ch.iconUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+        ) : <Tv2 size={32} className="row-card-fallback" />}
+        <span className="row-live-badge"><Circle size={5} fill="#22C55E" /> LIVE</span>
+        {ch.requiresPayment && <span className="row-premium">PREMIUM</span>}
+        <span className="row-play-btn"><Play size={18} fill="currentColor" /></span>
+        <div className="row-card-overlay">
+          <span className="row-card-name">{ch.name}</span>
+          <span className="row-card-cat"><span className="row-red-dot" /> {ch.category} <ChevronRight size={14} className="row-card-arrow" /></span>
+        </div>
+      </div>
+    </button>
+  )
+}
 
 export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, daysLeft, subscribed }: Props) {
   const [search, setSearch] = useState('')
@@ -174,22 +193,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
           <section className="channel-row-section">
             <h3 className="row-title">Popular Channels</h3>
             <div className="channel-row">
-              {popular.map((ch) => (
-                <button key={ch.id ?? ch.name} className="row-card" onClick={() => onPlay(ch)}>
-                  <div className="row-card-art">
-                    {ch.iconUrl ? (
-                      <img src={ch.iconUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                    ) : <Tv2 size={32} className="row-card-fallback" />}
-                    <span className="row-live-badge"><Circle size={6} fill="#22c55e" /> LIVE</span>
-                    {ch.requiresPayment && <span className="row-premium">PREMIUM</span>}
-                    <span className="row-play-btn"><Play size={18} fill="currentColor" /></span>
-                  </div>
-                  <div className="row-card-info">
-                    <span className="row-card-name">{ch.name}</span>
-                    <span className="row-card-cat"><span className="row-red-dot" /> {ch.category}</span>
-                  </div>
-                </button>
-              ))}
+              {popular.map((ch) => <ChannelCard key={ch.id ?? ch.name} ch={ch} onPlay={onPlay} />)}
               {popular.length === 0 && <p className="row-empty">No channels found.</p>}
             </div>
           </section>
@@ -198,22 +202,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
           <section className="channel-row-section">
             <h3 className="row-title">Recommended for You</h3>
             <div className="channel-row">
-              {recommended.map((ch) => (
-                <button key={ch.id ?? ch.name} className="row-card" onClick={() => onPlay(ch)}>
-                  <div className="row-card-art">
-                    {ch.iconUrl ? (
-                      <img src={ch.iconUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                    ) : <Tv2 size={32} className="row-card-fallback" />}
-                    <span className="row-live-badge"><Circle size={6} fill="#22c55e" /> LIVE</span>
-                    {ch.requiresPayment && <span className="row-premium">PREMIUM</span>}
-                    <span className="row-play-btn"><Play size={18} fill="currentColor" /></span>
-                  </div>
-                  <div className="row-card-info">
-                    <span className="row-card-name">{ch.name}</span>
-                    <span className="row-card-cat"><span className="row-red-dot" /> {ch.category}</span>
-                  </div>
-                </button>
-              ))}
+              {recommended.map((ch) => <ChannelCard key={ch.id ?? ch.name} ch={ch} onPlay={onPlay} />)}
               {recommended.length === 0 && <p className="row-empty">No more channels.</p>}
             </div>
           </section>
@@ -223,22 +212,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
             <section className="channel-row-section">
               <h3 className="row-title">All Channels</h3>
               <div className="all-channels-grid">
-                {filtered.map((ch) => (
-                  <button key={ch.id ?? ch.name} className="row-card" onClick={() => onPlay(ch)}>
-                    <div className="row-card-art">
-                      {ch.iconUrl ? (
-                        <img src={ch.iconUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                      ) : <Tv2 size={32} className="row-card-fallback" />}
-                      <span className="row-live-badge"><Circle size={6} fill="#22c55e" /> LIVE</span>
-                      {ch.requiresPayment && <span className="row-premium">PREMIUM</span>}
-                      <span className="row-play-btn"><Play size={18} fill="currentColor" /></span>
-                    </div>
-                    <div className="row-card-info">
-                      <span className="row-card-name">{ch.name}</span>
-                      <span className="row-card-cat"><span className="row-red-dot" /> {ch.category}</span>
-                    </div>
-                  </button>
-                ))}
+                {filtered.map((ch) => <ChannelCard key={ch.id ?? ch.name} ch={ch} onPlay={onPlay} />)}
               </div>
             </section>
           )}

@@ -362,12 +362,18 @@ button { cursor: pointer; border: 0; background: none; }
   pointer-events: none;
 }
 .login-player {
-  height: 320px; width: auto; object-fit: contain;
+  height: 340px; width: auto; object-fit: contain;
   filter: drop-shadow(0 8px 24px rgba(0,0,0,.4));
-  transition: opacity .3s;
+  border-radius: 12px;
 }
-.login-player.simba { margin-right: -20px; }
-.login-player.yanga { margin-left: -20px; }
+.login-player.simba {
+  margin-right: -16px;
+  filter: hue-rotate(340deg) saturate(1.3) drop-shadow(0 8px 24px rgba(0,0,0,.4));
+}
+.login-player.yanga {
+  margin-left: -16px;
+  filter: hue-rotate(80deg) saturate(1.2) drop-shadow(0 8px 24px rgba(0,0,0,.4));
+}
 .login-promo-brand { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
 .login-promo-name { font-size: 32px; font-weight: 800; color: #fff; letter-spacing: .02em; }
 .login-promo-site { font-size: 15px; font-weight: 600; color: #FFD700; }
@@ -443,9 +449,9 @@ button { cursor: pointer; border: 0; background: none; }
   .login-promo { flex: 0 0 auto; min-height: 200px; }
   .login-promo-content { padding: 28px 24px; }
   .login-promo-headline { font-size: 24px; margin-bottom: 16px; }
-  .login-player { height: 180px; }
-  .login-player.simba { margin-right: -10px; }
-  .login-player.yanga { margin-left: -10px; }
+  .login-player { height: 200px; }
+  .login-player.simba { margin-right: -8px; }
+  .login-player.yanga { margin-left: -8px; }
   .login-form-side { padding: 24px 16px; }
   .login-panel { padding: 24px 20px; }
 }

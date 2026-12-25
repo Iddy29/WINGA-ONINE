@@ -54,8 +54,8 @@ export default function LoginScreen({ onAuth }: Props) {
           </div>
         </div>
         <div className="login-promo-players">
-          <img src="/players/simba-player.svg" alt="Simba SC player" className="login-player simba" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-          <img src="/players/yanga-player.svg" alt="Yanga SC player" className="login-player yanga" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+          <img src="/players/player0.jpg" alt="Simba SC player" className="login-player simba" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+          <img src="/players/player1.jpg" alt="Yanga SC player" className="login-player yanga" onError={(e) => { e.currentTarget.style.display = 'none' }} />
         </div>
       </div>
 

@@ -118,9 +118,10 @@ button { cursor: pointer; border: 0; background: none; }
 .scene-lights { position: absolute; inset: 0; pointer-events: none; }
 .scene-caption { position: absolute; z-index: 4; right: 23px; bottom: 16px; color: rgba(244,222,211,.5); font-size: 8px; font-weight: 700; letter-spacing: .12em; text-align: right; }
 .stage-inner { position: relative; z-index: 4; display: flex; align-items: center; width: 100%; }
-.hero-stage .welcome-text { flex: 1; max-width: min(480px, 44%); padding: 44px 0 46px 44px; }
-.hero-stage .welcome-text h1 { font-size: clamp(30px, 4vw, 46px); color: #fff; }
-.hero-stage .welcome-text .welcome-desc { color: rgba(255,255,255,.6); }
+.hero-stage .welcome-text { flex: 1; max-width: min(480px, 44%); padding: 44px 0 46px 44px; margin-bottom: 0; }
+.hero-stage .welcome-text h1 { font-size: clamp(30px, 4vw, 46px); color: #fff; line-height: 1.05; }
+.hero-stage .welcome-text .welcome-desc { color: rgba(255,255,255,.6); max-width: 380px; }
+.hero-stage .welcome-text .welcome-eyebrow { color: var(--yellow); }
 .hero-stage .hero-watch-btn { margin-top: 16px; }
 
 /* ===== Top Bar ===== */
@@ -313,6 +314,12 @@ button { cursor: pointer; border: 0; background: none; }
   .hero-banner { min-height: 260px; }
   .hero-banner-title { font-size: 26px; }
   .main-scroll { padding: 16px; }
+  .hero-stage { display: flex; flex-direction: column; min-height: 0; }
+  .hero-stage::after { display: none; }
+  .stage-inner { order: 1; display: block; }
+  .stage-visual { position: relative; top: auto; right: auto; order: 2; width: 100%; height: auto; aspect-ratio: 1.45; margin-top: 4px; }
+  .hero-stage .welcome-text { max-width: none; padding: 24px 20px 12px; }
+  .hero-stage .welcome-text h1 { font-size: clamp(26px, 7vw, 36px); }
 }
 @media (max-width: 480px) {
   .row-card { flex: 0 0 140px; }

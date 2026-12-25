@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Baby, Bell, ChevronRight, Circle, Crown, Film, HelpCircle, Home,
+  Baby, Bell, Circle, Crown, Film, HelpCircle, Home,
   Menu, Music2, Newspaper, Play, Radio, Search, Settings, Sparkles,
   Trophy, Tv, Tv2, User,
 } from 'lucide-react'
@@ -37,11 +37,9 @@ function ChannelCard({ ch, onPlay }: { ch: Channel; onPlay: (ch: Channel) => voi
           <img src={ch.iconUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
         ) : <Tv2 size={32} className="row-card-fallback" />}
         <span className="row-live-badge"><Circle size={5} fill="#22C55E" /> LIVE</span>
-        {ch.requiresPayment && <span className="row-premium">PREMIUM</span>}
         <span className="row-play-btn"><Play size={18} fill="currentColor" /></span>
         <div className="row-card-overlay">
           <span className="row-card-name">{ch.name}</span>
-          <span className="row-card-cat"><span className="row-red-dot" /> {ch.category} <ChevronRight size={14} className="row-card-arrow" /></span>
         </div>
       </div>
     </button>

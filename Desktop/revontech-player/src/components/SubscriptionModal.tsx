@@ -20,9 +20,17 @@ interface Props {
 }
 
 type Stage = 'form' | 'pending' | 'awaiting' | 'success'
+type NetworkId = 'mpesa' | 'airtel' | 'tigo'
+
+const NETWORKS: { id: NetworkId; label: string; color: string }[] = [
+  { id: 'mpesa', label: 'M-Pesa', color: '#22C55E' },
+  { id: 'airtel', label: 'Airtel Money', color: '#EF4444' },
+  { id: 'tigo', label: 'Tigo Pesa', color: '#3B82F6' },
+]
 
 export default function SubscriptionModal({ open, onClose, onSubscribed, channelName }: Props) {
   const [plan, setPlan] = useState<PlanId>('week')
+  const [network, setNetwork] = useState<NetworkId | null>(null)
   const [phone, setPhone] = useState('')
   const [stage, setStage] = useState<Stage>('form')
   const [orderId, setOrderId] = useState<string | null>(null)
@@ -33,10 +41,11 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   useEffect(() => { subscribedRef.current = onSubscribed }, [onSubscribed])
 
   const selectedPlan = PLANS.find((p) => p.id === plan) ?? PLANS[1]
+  const selectedNetwork = NETWORKS.find((n) => n.id === network)
 
   function closeModal() {
     if (stage === 'pending' && loading) return
-    setStage('form'); setOrderId(null); setDemo(false); setError(''); setLoading(false); onClose()
+    setStage('form'); setOrderId(null); setDemo(false); setError(''); setLoading(false); setNetwork(null); setPhone(''); onClose()
   }
 
   useEffect(() => {
@@ -70,6 +79,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
   async function handlePay() {
     setError('')
+    if (!network) { setError('Please select your payment network (M-Pesa, Airtel Money, or Tigo Pesa).'); return }
     const msisdn = normalizePhone(phone)
     if (!msisdn) { setError('Enter a valid Tanzanian number, e.g. 0712 345 678'); return }
     setLoading(true)
@@ -100,29 +110,25 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#05070D]/80 p-4" style={{ fontFamily: 'Poppins, sans-serif' }} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget && stage !== 'pending') closeModal() }}>
-      <div className="w-full max-w-lg rounded-3xl border border-[#FFD400]/25 bg-[#0A0E16] text-white overflow-y-auto" style={{ boxShadow: '0 0 32px rgba(255,212,0,.12), 0 12px 48px rgba(0,0,0,.5)', maxHeight: '90vh' }}>
+      <div className="sub-modal">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-6 pb-5">
+        <div className="sub-header">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFD400]/10">
-              <Crown size={22} className="text-[#FFD400]" />
-            </div>
+            <div className="sub-crown"><Crown size={22} /></div>
             <div>
-              <h2 className="text-lg font-extrabold text-white" style={{ fontWeight: 800 }}>Premium Subscription</h2>
-              <p className="mt-0.5 text-xs text-[#8893A5] font-medium">
-                {channelName ? `Unlock "${channelName}" and every premium channel.` : 'Unlock every premium channel on Kitonga TV.'}
-              </p>
+              <h2 className="sub-title">Premium Subscription</h2>
+              <p className="sub-subtitle">{channelName ? `Unlock "${channelName}" and every premium channel.` : 'Unlock every premium channel on Kitonga TV.'}</p>
             </div>
           </div>
-          <button onClick={closeModal} disabled={stage === 'pending' && loading} className="rounded-lg p-1.5 text-[#8893A5] hover:bg-[#131A2B] hover:text-white transition-colors disabled:opacity-40" aria-label="Close">
+          <button onClick={closeModal} disabled={stage === 'pending' && loading} className="sub-close" aria-label="Close">
             <X size={18} />
           </button>
         </div>
 
         {stage === 'form' && (
-          <div className="px-6 pb-6">
+          <div className="sub-body">
             {/* Pricing Cards */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="sub-pricing-row">
               {PLANS.map((option) => {
                 const selected = plan === option.id
                 const isPopular = option.id === 'week'
@@ -131,117 +137,105 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
                     key={option.id}
                     type="button"
                     onClick={() => setPlan(option.id)}
-                    className={`relative rounded-2xl border p-4 text-left transition-all ${
-                      selected ? 'border-[#FFD400] bg-[#FFD400]/5' : 'border-[#1A2235] bg-[#0D1220] hover:border-[#2A3550]'
-                    }`}
-                    style={selected ? { boxShadow: '0 0 16px rgba(255,212,0,.1)' } : undefined}
+                    className={`sub-price-card${selected ? ' selected' : ''}${isPopular ? ' popular' : ''}`}
                   >
-                    {isPopular && (
-                      <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#FFD400] px-2.5 py-0.5 text-[8px] font-bold text-[#05070D] whitespace-nowrap">MOST POPULAR</span>
-                    )}
-                    {selected && (
-                      <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#FFD400]">
-                        <Check size={12} className="text-[#05070D]" strokeWidth={3} />
-                      </span>
-                    )}
-                    <span className="block text-[11px font-semibold text-[#8893A5]">{option.label}</span>
-                    <span className="mt-1.5 block text-lg font-extrabold text-white">{formatTZS(option.price)}</span>
-                    <span className="mt-1 block text-[10px] leading-tight text-[#8893A5]">{option.blurb}</span>
+                    {isPopular && <span className="sub-popular-badge">MOST POPULAR</span>}
+                    {selected && <span className="sub-check"><Check size={12} strokeWidth={3} /></span>}
+                    <span className="sub-price-label">{option.label}</span>
+                    <span className="sub-price-amount">{formatTZS(option.price)}</span>
+                    <span className="sub-price-desc">{option.blurb}</span>
                   </button>
                 )
               })}
             </div>
 
-            {/* Mobile Money Input */}
-            <div className="mt-6">
-              <label className="mb-1.5 block text-xs font-semibold text-[#8893A5]">Mobile money number</label>
-              <div className="flex items-center gap-2.5 rounded-xl border border-[#1A2235] bg-[#0D1220] px-4 py-3 transition-colors focus-within:border-[#FFD400]">
-                <Smartphone size={18} className="text-[#8893A5] flex-shrink-0" />
+            {/* Network Selection */}
+            <div className="sub-section">
+              <p className="sub-section-label">Choose Your Payment Network</p>
+              <div className="sub-network-row">
+                {NETWORKS.map((net) => {
+                  const selected = network === net.id
+                  return (
+                    <button
+                      key={net.id}
+                      type="button"
+                      onClick={() => setNetwork(net.id)}
+                      className={`sub-network-card${selected ? ' selected' : ''}`}
+                    >
+                      {selected && <span className="sub-net-check"><Check size={12} strokeWidth={3} /></span>}
+                      <span className="sub-net-dot" style={{ background: net.color }} />
+                      <span className="sub-net-name">{net.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Mobile Number */}
+            <div className="sub-section">
+              <p className="sub-section-label">Enter Mobile Money Number</p>
+              <div className="sub-phone-input">
+                <Smartphone size={18} className="sub-phone-icon" />
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0712 345 678"
-                  className="w-full bg-transparent text-sm text-white outline-none placeholder-[#8893A5]"
                   autoComplete="tel"
                 />
               </div>
-              <p className="mt-2.5 text-[11px] text-[#8893A5] leading-relaxed">
-                Works with M-Pesa, Airtel Money and Tigo Pesa. You will approve the payment with a USSD prompt on your phone.
-              </p>
+              <p className="sub-phone-hint">Works with M-Pesa, Airtel Money and Tigo Pesa. You will approve the payment with a USSD prompt on your phone.</p>
             </div>
 
-            {error && (
-              <div className="mt-4 rounded-xl border border-[#FF3038]/30 bg-[#FF3038]/10 p-3 text-xs text-[#FF6B72]">{error}</div>
-            )}
+            {/* Payment Summary */}
+            <div className="sub-summary">
+              <div className="sub-summary-row"><span>Selected Plan</span><span>{selectedPlan.label}</span></div>
+              <div className="sub-summary-row"><span>Network</span><span>{selectedNetwork?.label ?? 'Not selected'}</span></div>
+              <div className="sub-summary-row"><span>Mobile Number</span><span>{normalizePhone(phone) || '—'}</span></div>
+              <div className="sub-summary-row total"><span>Total</span><span>{formatTZS(selectedPlan.price)}</span></div>
+            </div>
+
+            {error && <div className="sub-error">{error}</div>}
 
             {/* Pay Button */}
-            <button
-              onClick={handlePay}
-              disabled={loading}
-              className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#FFD400] py-3.5 text-sm font-bold text-[#05070D] transition-all hover:brightness-110 disabled:opacity-60"
-              style={{ boxShadow: '0 4px 20px rgba(255,212,0,.25)' }}
-            >
+            <button onClick={handlePay} disabled={loading} className="sub-pay-btn">
               {loading ? <Loader2 size={18} className="animate-spin" /> : <Lock size={16} />}
-              {loading ? 'Processing...' : 'Secure mobile money payment'}
+              {loading ? 'Processing...' : 'Secure Mobile Money Payment'}
             </button>
-            <p className="mt-3 text-center text-[10px] text-[#8893A5]">
-              You are paying {formatTZS(selectedPlan.price)} for {selectedPlan.label}. Premium unlocks all channels.
-            </p>
           </div>
         )}
 
         {stage === 'pending' && (
-          <div className="px-6 py-10 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#FFD400]/30 bg-[#FFD400]/5">
-              <Loader2 size={28} className="animate-spin text-[#FFD400]" />
-            </div>
-            <h3 className="mt-5 text-lg font-bold text-white">Check your phone</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-[#8893A5]">
-              Approve the {formatTZS(selectedPlan.price)} payment prompt on {normalizePhone(phone) || phone} to complete your {selectedPlan.label} subscription.
-            </p>
-            {demo && <p className="mt-3 text-xs text-[#FFD400]">Demo mode: payment will be recorded for admin approval.</p>}
-            {orderId && <p className="mt-3 text-[10px] font-mono text-[#8893A5]/60">Order: {orderId}</p>}
-            <button onClick={() => { setStage('form'); setOrderId(null) }} disabled={loading} className="mt-6 text-xs text-[#8893A5] underline hover:text-white disabled:opacity-40">
-              Cancel
-            </button>
+          <div className="sub-status">
+            <div className="sub-status-spinner"><Loader2 size={28} className="animate-spin" /></div>
+            <h3 className="sub-status-title">Check your phone</h3>
+            <p className="sub-status-desc">Approve the {formatTZS(selectedPlan.price)} payment prompt on {normalizePhone(phone) || phone} to complete your {selectedPlan.label} subscription.</p>
+            {demo && <p className="sub-status-demo">Demo mode: payment will be recorded for admin approval.</p>}
+            {orderId && <p className="sub-status-order">Order: {orderId}</p>}
+            <button onClick={() => { setStage('form'); setOrderId(null) }} disabled={loading} className="sub-cancel">Cancel</button>
           </div>
         )}
 
         {stage === 'awaiting' && (
-          <div className="px-6 py-10 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#FFD400]/30 bg-[#FFD400]/5 text-[#FFD400]">
-              <Clock size={28} />
-            </div>
-            <h3 className="mt-5 text-lg font-bold text-white">Waiting for admin approval</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-[#8893A5]">
-              Your payment has been received. The admin will confirm your {selectedPlan.label} subscription before access is unlocked.
-            </p>
-            {orderId && <p className="mt-3 text-[10px] font-mono text-[#8893A5]/60">Order: {orderId}</p>}
-            {error && <div className="mt-4 rounded-xl border border-[#FF3038]/30 bg-[#FF3038]/10 p-3 text-xs text-[#FF6B72]">{error}</div>}
-            <div className="mt-6 flex items-center justify-center gap-3">
-              <button onClick={handleCheckApproval} disabled={loading} className="rounded-xl bg-[#FFD400] px-5 py-2.5 text-sm font-bold text-[#05070D] hover:brightness-110 disabled:opacity-60">
-                {loading ? 'Checking...' : 'Check approval'}
-              </button>
-              <button onClick={closeModal} className="rounded-xl bg-[#131A2B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1A2235]">
-                Close
-              </button>
+          <div className="sub-status">
+            <div className="sub-status-clock"><Clock size={28} /></div>
+            <h3 className="sub-status-title">Waiting for admin approval</h3>
+            <p className="sub-status-desc">Your payment has been received. The admin will confirm your {selectedPlan.label} subscription before access is unlocked.</p>
+            {orderId && <p className="sub-status-order">Order: {orderId}</p>}
+            {error && <div className="sub-error">{error}</div>}
+            <div className="sub-status-actions">
+              <button onClick={handleCheckApproval} disabled={loading} className="sub-pay-btn small">{loading ? 'Checking...' : 'Check approval'}</button>
+              <button onClick={closeModal} className="sub-close-btn">Close</button>
             </div>
           </div>
         )}
 
         {stage === 'success' && (
-          <div className="px-6 py-10 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#22C55E]/15 text-[#22C55E]">
-              <Check size={30} />
-            </div>
-            <h3 className="mt-5 text-lg font-bold text-white">Subscription active</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-[#8893A5]">
-              Your {selectedPlan.label} plan is now active. Enjoy all premium channels.
-            </p>
-            <button onClick={closeModal} className="mt-6 rounded-xl bg-[#FFD400] px-6 py-3 text-sm font-bold text-[#05070D] hover:brightness-110" style={{ boxShadow: '0 4px 20px rgba(255,212,0,.25)' }}>
-              Start watching
-            </button>
+          <div className="sub-status">
+            <div className="sub-status-success"><Check size={30} /></div>
+            <h3 className="sub-status-title">Subscription active</h3>
+            <p className="sub-status-desc">Your {selectedPlan.label} plan is now active. Enjoy all premium channels.</p>
+            <button onClick={closeModal} className="sub-pay-btn">Start watching</button>
           </div>
         )}
       </div>

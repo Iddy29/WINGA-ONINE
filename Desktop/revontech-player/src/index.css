@@ -326,6 +326,10 @@ button { cursor: pointer; border: 0; background: none; }
   .sidebar { width: 280px; transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.4); }
   .sidebar:not(.collapsed) { transform: translateX(0); }
   .sidebar-backdrop { display: block; }
+  .sidebar-logo-text, .sidebar-item span, .sidebar-premium-card, .sidebar-help-card p { display: block; }
+  .sidebar-logo { justify-content: flex-start; padding: 20px 22px; }
+  .sidebar-item { justify-content: flex-start; padding: 14px 16px; min-height: 48px; font-size: 14px; }
+  .sidebar-help-card { justify-content: flex-start; }
   .main-area { margin-left: 0; }
   .topbar { padding: 0 16px; }
   .topbar-search { height: 38px; }

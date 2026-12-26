@@ -37,7 +37,7 @@ export default function LoginScreen({ onAuth }: Props) {
     <div className="login-split">
       {/* Left promotional section */}
       <div className="login-promo">
-        <img src="/players/player0.jpg" alt="" className="login-stadium-bg" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+        <div className="login-promo-stadium" />
         <div className="login-promo-overlay" />
         <div className="login-promo-content">
           <div className="login-promo-brand">

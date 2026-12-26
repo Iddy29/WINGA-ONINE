@@ -1,11 +1,5 @@
 import process from 'node:process'
-import { bearerToken, verifyToken, saveOrder, getUser } from '../_lib/auth.js'
-
-const PLANS: Record<string, { amount: number; days: number; label: string }> = {
-  day: { amount: 1000, days: 1, label: '1 Day' },
-  week: { amount: 3000, days: 7, label: '1 Week' },
-  month: { amount: 5000, days: 30, label: '1 Month' },
-}
+import { bearerToken, verifyToken, saveOrder, getUser, getPlans, effectivePrice } from '../_lib/auth.js'
 
 const NETWORK_LABELS: Record<string, string> = {
   mpesa: 'M-Pesa',
@@ -37,18 +31,20 @@ export default async function handler(req: any, res: any) {
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
   const planId = String(body.plan || '')
-  const plan = PLANS[planId]
   const phone = normalizePhone(body.phone)
+  const plans = await getPlans()
+  const plan = plans[planId]
   if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
   if (!phone) return res.status(400).json({ ok: false, error: 'Enter a valid Tanzanian phone number, e.g. 0712 345 678' })
 
+  const amount = effectivePrice(plan)
   const network = String(body.network || '')
   const networkLabel = NETWORK_LABELS[network] || ''
   const orderId = `winga_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   const baseOrder = {
     email: payload.email,
     plan: planId,
-    amount: plan.amount,
+    amount,
     days: plan.days,
     phone,
     network,
@@ -66,7 +62,7 @@ export default async function handler(req: any, res: any) {
         ok: true,
         demo: true,
         orderId: demoId,
-        amount: plan.amount,
+        amount,
         days: plan.days,
         message: 'Demo mode: payment will be simulated.',
       })
@@ -90,7 +86,7 @@ export default async function handler(req: any, res: any) {
         'X-User-Id': userId,
       },
       body: JSON.stringify({
-        amount: plan.amount,
+        amount,
         customer_phone: phone,
         customer_name: customerName,
         description,
@@ -118,7 +114,7 @@ export default async function handler(req: any, res: any) {
       ok: true,
       demo: false,
       orderId: dsnOrderId,
-      amount: plan.amount,
+      amount,
       days: plan.days,
       paymentStatus: data.payment_status || 'processing',
       message: data.message || 'Check your phone to approve the payment.',

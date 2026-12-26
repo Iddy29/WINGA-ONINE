@@ -131,6 +131,31 @@ export async function adminDeactivateSubscription(adminPass: string, email: stri
   if (!res.ok || !data.ok) throw new Error(data.error || `Could not deactivate subscription (HTTP ${res.status})`)
 }
 
+export interface PlanSetting {
+  amount: number
+  days: number
+  label: string
+  offer: number | null
+}
+
+export async function fetchAdminPlans(adminPass: string): Promise<Record<string, PlanSetting>> {
+  const res = await fetch('/api/admin/plans', { headers: { 'X-Admin-Pass': adminPass } })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Could not load plans (HTTP ${res.status})`)
+  return data.plans as Record<string, PlanSetting>
+}
+
+export async function saveAdminPlans(adminPass: string, plans: Record<string, PlanSetting>): Promise<Record<string, PlanSetting>> {
+  const res = await fetch('/api/admin/plans', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': adminPass },
+    body: JSON.stringify({ plans }),
+  })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Could not save plans (HTTP ${res.status})`)
+  return data.plans as Record<string, PlanSetting>
+}
+
 export function logoutUser(): void {
   clearAuthToken()
 }

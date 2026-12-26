@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Clock, Crown, Loader2, Lock, Smartphone, X } from 'lucide-react'
 import {
   PLANS,
+  fetchLivePlans,
   formatTZS,
   normalizePhone,
   saveSubscription,
@@ -9,6 +10,7 @@ import {
   checkSubscriptionOrder,
   type ActiveSubscription,
   type PlanId,
+  type LivePlan,
 } from '../lib/subscription'
 import { fetchMe } from '../lib/account'
 
@@ -38,10 +40,21 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   const [demo, setDemo] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [livePlans, setLivePlans] = useState<LivePlan[] | null>(null)
   const subscribedRef = useRef(onSubscribed)
   useEffect(() => { subscribedRef.current = onSubscribed }, [onSubscribed])
 
-  const selectedPlan = PLANS.find((p) => p.id === plan) ?? PLANS[1]
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    fetchLivePlans().then((plans) => {
+      if (!cancelled && plans && plans.length) setLivePlans(plans)
+    })
+    return () => { cancelled = true }
+  }, [open])
+
+  const displayPlans: LivePlan[] = livePlans ?? PLANS.map((p) => ({ id: p.id, label: p.label, amount: p.price, days: p.days, offer: null, price: p.price }))
+  const selectedPlan = displayPlans.find((p) => p.id === plan) ?? displayPlans[1] ?? displayPlans[0]
   const selectedNetwork = NETWORKS.find((n) => n.id === network)
 
   function closeModal() {
@@ -135,9 +148,11 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
           <div className="sub-body">
             {/* Pricing Cards */}
             <div className="sub-pricing-row">
-              {PLANS.map((option) => {
+              {displayPlans.map((option) => {
                 const selected = plan === option.id
                 const isPopular = option.id === 'week'
+                const hasOffer = option.offer != null && option.offer > 0 && option.offer < option.amount
+                const blurb = PLANS.find((p) => p.id === option.id)?.blurb || ''
                 return (
                   <button
                     key={option.id}
@@ -148,8 +163,16 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
                     {isPopular && <span className="sub-popular-badge">MOST POPULAR</span>}
                     {selected && <span className="sub-check"><Check size={12} strokeWidth={3} /></span>}
                     <span className="sub-price-label">{option.label}</span>
-                    <span className="sub-price-amount">{formatTZS(option.price)}</span>
-                    <span className="sub-price-desc">{option.blurb}</span>
+                    {hasOffer ? (
+                      <span className="sub-price-amount">
+                        {formatTZS(option.offer!)}
+                        <span className="sub-price-old">{formatTZS(option.amount)}</span>
+                      </span>
+                    ) : (
+                      <span className="sub-price-amount">{formatTZS(option.price)}</span>
+                    )}
+                    {hasOffer && <span className="sub-offer-tag">OFFER</span>}
+                    <span className="sub-price-desc">{blurb}</span>
                   </button>
                 )
               })}

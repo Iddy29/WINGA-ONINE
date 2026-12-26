@@ -35,10 +35,56 @@ export interface PublicUser {
   createdAt: number
 }
 
-export const SUBSCRIPTION_PLANS: Record<string, { amount: number; days: number; label: string }> = {
-  day: { amount: 1000, days: 1, label: '1 Day' },
-  week: { amount: 3000, days: 7, label: '1 Week' },
-  month: { amount: 5000, days: 30, label: '1 Month' },
+export const SUBSCRIPTION_PLANS: Record<string, { amount: number; days: number; label: string; offer: number | null }> = {
+  day: { amount: 1000, days: 1, label: '1 Day', offer: null },
+  week: { amount: 3000, days: 7, label: '1 Week', offer: null },
+  month: { amount: 5000, days: 30, label: '1 Month', offer: null },
+}
+
+export interface PlanSetting {
+  amount: number
+  days: number
+  label: string
+  offer: number | null
+}
+
+const PLANS_PATH = 'settings/plans.json'
+
+export function effectivePrice(plan: PlanSetting): number {
+  const offer = Number(plan.offer)
+  return offer > 0 ? offer : Number(plan.amount)
+}
+
+export async function getPlans(): Promise<Record<string, PlanSetting>> {
+  const saved = await readJson<Record<string, PlanSetting>>(PLANS_PATH)
+  const merged: Record<string, PlanSetting> = { ...SUBSCRIPTION_PLANS }
+  if (saved) {
+    for (const [key, value] of Object.entries(saved)) {
+      if (!merged[key]) continue
+      merged[key] = {
+        amount: Number(value.amount) || merged[key].amount,
+        days: Number(value.days) || merged[key].days,
+        label: value.label || merged[key].label,
+        offer: value.offer == null ? null : Number(value.offer),
+      }
+    }
+  }
+  return merged
+}
+
+export async function savePlans(plans: Record<string, PlanSetting>): Promise<void> {
+  const current = await getPlans()
+  const next: Record<string, PlanSetting> = { ...current }
+  for (const [key, value] of Object.entries(plans)) {
+    if (!next[key]) continue
+    next[key] = {
+      amount: Number(value.amount) || next[key].amount,
+      days: Number(value.days) || next[key].days,
+      label: value.label || next[key].label,
+      offer: value.offer == null ? null : Number(value.offer) || null,
+    }
+  }
+  await writeJson(PLANS_PATH, next)
 }
 
 const CUSTOM_CHANNELS_PATH = 'channels/custom.json'

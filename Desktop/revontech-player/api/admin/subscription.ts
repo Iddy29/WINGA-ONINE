@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription } from '../_lib/auth.js'
+import { getPlans, effectivePrice, activateSubscriptionForEmail, deactivateSubscription } from '../_lib/auth.js'
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -23,12 +23,12 @@ export default async function handler(req: any, res: any) {
     }
 
     const planId = String(body.plan || 'week')
-    const plan = SUBSCRIPTION_PLANS[planId]
+    const plan = (await getPlans())[planId]
     if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
 
     const subscription = await activateSubscriptionForEmail(email, {
       plan: planId,
-      amount: plan.amount,
+      amount: effectivePrice(plan),
       days: plan.days,
       phone: String(body.phone || ''),
     })

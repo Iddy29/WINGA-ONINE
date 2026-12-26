@@ -5,7 +5,7 @@ import crypto from 'crypto'
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription, getCustomChannels, saveCustomChannels } from './api/_lib/auth'
+import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription, getCustomChannels, saveCustomChannels, getPlans, effectivePrice, savePlans } from './api/_lib/auth'
 
 for (const file of ['.env.local', '.env']) {
   try {
@@ -244,11 +244,11 @@ app.post('/api/admin/subscription', async (req: any, res: any) => {
       return res.json({ ok: true, deactivated: true })
     }
     const planId = String(req.body?.plan || 'week')
-    const plan = SUBSCRIPTION_PLANS[planId]
+    const plan = (await getPlans())[planId]
     if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
     const subscription = await activateSubscriptionForEmail(email, {
       plan: planId,
-      amount: plan.amount,
+      amount: effectivePrice(plan),
       days: plan.days,
       phone: String(req.body?.phone || ''),
     })
@@ -258,8 +258,40 @@ app.post('/api/admin/subscription', async (req: any, res: any) => {
   }
 })
 
-app.get('/api/subscriptions/plans', (_req, res) => {
-  res.json(Object.entries(PLANS).map(([id, plan]) => ({ id, ...plan })))
+app.get('/api/subscriptions/plans', async (_req, res) => {
+  const plans = await getPlans()
+  res.json({
+    ok: true,
+    plans: Object.entries(plans).map(([id, plan]) => ({
+      id,
+      label: plan.label,
+      amount: plan.amount,
+      days: plan.days,
+      offer: plan.offer,
+      price: effectivePrice(plan),
+    })),
+  })
+})
+
+app.get('/api/admin/plans', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  if (supplied !== (process.env.ADMIN_PASSWORD || 'kitonga2025')) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  try {
+    res.json({ ok: true, plans: await getPlans() })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not load plans' })
+  }
+})
+
+app.post('/api/admin/plans', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  if (supplied !== (process.env.ADMIN_PASSWORD || 'kitonga2025')) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  try {
+    await savePlans(req.body?.plans || req.body)
+    res.json({ ok: true, plans: await getPlans() })
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message || 'Could not update plans' })
+  }
 })
 
 app.post('/api/subscriptions/create', async (req: any, res: any) => {
@@ -267,18 +299,20 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
   if (!payload) return res.status(401).json({ ok: false, error: 'Please sign in first' })
 
   const planId = String(req.body?.plan || '')
-  const plan = PLANS[planId]
   const phone = normalizePhone(req.body?.phone)
+  const plans = await getPlans()
+  const plan = plans[planId]
   if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
   if (!phone) return res.status(400).json({ ok: false, error: 'Enter a valid Tanzanian phone number, e.g. 0712 345 678' })
 
+  const amount = effectivePrice(plan)
   const network = String(req.body?.network || '')
   const networkLabel = NETWORK_LABELS[network] || ''
   const orderId = `winga_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   const baseOrder = {
     email: payload.email,
     plan: planId,
-    amount: plan.amount,
+    amount,
     days: plan.days,
     phone,
     network,
@@ -294,7 +328,7 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
         ok: true,
         demo: true,
         orderId: demoId,
-        amount: plan.amount,
+        amount,
         days: plan.days,
         message: 'Demo mode: payment will be simulated.',
       })
@@ -317,7 +351,7 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
         'X-User-Id': DSN_USER_ID,
       },
       body: JSON.stringify({
-        amount: plan.amount,
+        amount,
         customer_phone: phone,
         customer_name: customerName,
         description,
@@ -343,7 +377,7 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
       ok: true,
       demo: false,
       orderId: dsnOrderId,
-      amount: plan.amount,
+      amount,
       days: plan.days,
       paymentStatus: data.payment_status || 'processing',
       message: data.message || 'Check your phone to approve the payment.',
@@ -367,8 +401,10 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
   }
 
   const planId = String(order?.plan || req.body?.plan || '')
-  const plan = PLANS[planId]
+  const plans = await getPlans()
+  const plan = plans[planId]
   if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
+  const planAmount = effectivePrice(plan)
 
   const finish = async (paid: boolean, status: string, failed = false) => {
     if (!paid) {
@@ -395,7 +431,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
       plan: planId,
       phone: String(order?.phone || ''),
       orderId,
-      amount: Number(order?.amount || plan.amount),
+      amount: Number(order?.amount || planAmount),
       startedAt: now,
       expiresAt: 0,
       status: 'PENDING_APPROVAL',
@@ -440,7 +476,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
     const failed = DSN_FAILED.includes(paymentStatus)
 
     if (paid) {
-      const expectedAmount = Number(order?.amount || plan.amount)
+      const expectedAmount = Number(order?.amount || planAmount)
       const receivedAmount = Number(data.gross_amount ?? data.amount ?? 0)
       if (receivedAmount && receivedAmount !== expectedAmount) {
         return res.status(400).json({ ok: false, paid: false, error: 'Payment amount mismatch' })

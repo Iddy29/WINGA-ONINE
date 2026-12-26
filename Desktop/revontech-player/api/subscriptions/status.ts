@@ -1,11 +1,5 @@
 import process from 'node:process'
-import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription } from '../_lib/auth.js'
-
-const PLANS: Record<string, { amount: number; days: number }> = {
-  day: { amount: 1000, days: 1 },
-  week: { amount: 3000, days: 7 },
-  month: { amount: 5000, days: 30 },
-}
+import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription, getPlans, effectivePrice } from '../_lib/auth.js'
 
 const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
 const DSN_FAILED = ['failed', 'cancelled', 'expired']
@@ -31,8 +25,11 @@ export default async function handler(req: any, res: any) {
   }
 
   const planId = String(order?.plan || body.plan || '')
-  const plan = PLANS[planId]
+  const plans = await getPlans()
+  const plan = plans[planId]
   if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
+
+  const planAmount = effectivePrice(plan)
 
   const finish = async (paid: boolean, status: string, failed = false) => {
     if (!paid) {
@@ -59,7 +56,7 @@ export default async function handler(req: any, res: any) {
       plan: planId,
       phone: String(order?.phone || ''),
       orderId,
-      amount: Number(order?.amount || plan.amount),
+      amount: Number(order?.amount || planAmount),
       startedAt: now,
       expiresAt: 0,
       status: 'PENDING_APPROVAL',
@@ -104,7 +101,7 @@ export default async function handler(req: any, res: any) {
     const failed = DSN_FAILED.includes(paymentStatus)
 
     if (paid) {
-      const expectedAmount = Number(order?.amount || plan.amount)
+      const expectedAmount = Number(order?.amount || planAmount)
       const receivedAmount = Number(data.gross_amount ?? data.amount ?? 0)
       if (receivedAmount && receivedAmount !== expectedAmount) {
         return res.status(400).json({ ok: false, paid: false, error: 'Payment amount mismatch' })

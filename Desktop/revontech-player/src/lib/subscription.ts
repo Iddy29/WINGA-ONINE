@@ -16,6 +16,36 @@ export const PLANS: SubscriptionPlan[] = [
   { id: 'month', label: '1 Month', price: 5000, days: 30, blurb: 'Watch all month long' },
 ]
 
+export interface LivePlan {
+  id: PlanId
+  label: string
+  amount: number
+  days: number
+  offer: number | null
+  price: number
+}
+
+export async function fetchLivePlans(): Promise<LivePlan[] | null> {
+  try {
+    const res = await fetch('/api/subscriptions/plans', { cache: 'no-store' })
+    if (!res.ok) return null
+    const data = await res.json()
+    if (!data?.ok || !Array.isArray(data.plans)) return null
+    return data.plans
+      .filter((p: any) => p && typeof p.id === 'string')
+      .map((p: any) => ({
+        id: p.id as PlanId,
+        label: String(p.label || p.id),
+        amount: Number(p.amount) || 0,
+        days: Number(p.days) || 0,
+        offer: p.offer == null ? null : Number(p.offer),
+        price: Number(p.price) || Number(p.offer) || Number(p.amount) || 0,
+      }))
+  } catch {
+    return null
+  }
+}
+
 const STORAGE_KEY = 'kitonga_subscription'
 
 export interface ActiveSubscription {

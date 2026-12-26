@@ -124,6 +124,8 @@ button { cursor: pointer; border: 0; background: none; }
 .hero-stage .welcome-text .welcome-eyebrow { color: var(--yellow); }
 .hero-stage .hero-watch-btn { margin-top: 16px; }
 
+.sidebar-backdrop { display: none; position: fixed; inset: 0; z-index: 99; background: rgba(0,0,0,.5); }
+
 /* ===== Top Bar ===== */
 .topbar {
   height: 64px; flex-shrink: 0;
@@ -321,8 +323,9 @@ button { cursor: pointer; border: 0; background: none; }
 }
 @media (max-width: 768px) {
   :root { --sidebar-w: 0px; }
-  .sidebar { transform: translateX(-100%); }
-  .sidebar.open { transform: translateX(0); }
+  .sidebar { transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.4); }
+  .sidebar:not(.collapsed) { transform: translateX(0); }
+  .sidebar-backdrop { display: block; }
   .main-area { margin-left: 0; }
   .topbar { padding: 0 16px; }
   .topbar-search { height: 38px; }

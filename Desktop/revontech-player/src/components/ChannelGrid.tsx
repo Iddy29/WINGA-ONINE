@@ -70,6 +70,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
 
   return (
     <div className="app-layout">
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
       {/* ===== Sidebar ===== */}
       <aside className={`sidebar${sidebarOpen ? '' : ' collapsed'}`}>
         <div className="sidebar-logo">
@@ -82,7 +83,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
             <button
               key={id}
               className={`sidebar-item${activeNav === id ? ' active' : ''}`}
-              onClick={() => { setActiveNav(id); setActivePill(cat) }}
+              onClick={() => { setActiveNav(id); setActivePill(cat); if (window.innerWidth <= 768) setSidebarOpen(false) }}
             >
               <Icon size={18} strokeWidth={1.8} />
               <span>{label}</span>

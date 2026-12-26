@@ -447,7 +447,7 @@ button { cursor: pointer; border: 0; background: none; }
     radial-gradient(ellipse at 30% 40%, rgba(0,132,61,.06), transparent 50%),
     radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.06), transparent 50%);
 }
-.login-promo-content { position: relative; z-index: 2; padding: 48px 52px; max-width: 60%; }
+.login-promo-content { position: relative; z-index: 2; padding: 48px 52px; max-width: 65%; }
 
 /* Player cutouts — large, no cards, positioned in lower-right */
 .login-player-cutout {
@@ -482,11 +482,11 @@ button { cursor: pointer; border: 0; background: none; }
 .login-player.yanga {
   filter: hue-rotate(80deg) saturate(1.2) brightness(1.05);
 }
-.login-promo-brand { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-.login-promo-name { font-size: 32px; font-weight: 800; color: #fff; letter-spacing: .02em; }
-.login-promo-site { font-size: 15px; font-weight: 600; color: #FFD700; }
-.login-promo-tagline { font-size: 13px; color: rgba(255,255,255,.5); font-weight: 500; margin-bottom: 24px; letter-spacing: .08em; }
-.login-promo-headline { font-size: clamp(28px, 3vw, 40px); font-weight: 800; color: #fff; line-height: 1.2; margin-bottom: 28px; }
+.login-promo-brand { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.login-promo-name { font-size: 32px; font-weight: 800; color: #fff; letter-spacing: .02em; text-transform: uppercase; }
+.login-promo-site { font-size: 15px; font-weight: 600; color: #FFD700; text-transform: uppercase; }
+.login-promo-tagline { font-size: 13px; color: rgba(255,255,255,.55); font-weight: 500; margin-bottom: 20px; letter-spacing: .06em; text-transform: uppercase; }
+.login-promo-headline { font-size: clamp(28px, 3.2vw, 38px); font-weight: 800; color: #fff; line-height: 1.2; margin-bottom: 20px; }
 .login-promo-teams { display: flex; align-items: center; gap: 10px; }
 .login-team-dot { width: 12px; height: 12px; border-radius: 50%; }
 .login-team-dot.simba { background: #E50914; }

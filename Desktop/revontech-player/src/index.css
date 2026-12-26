@@ -330,9 +330,10 @@ button { cursor: pointer; border: 0; background: none; }
   .topbar-username { display: none; }
   .topbar-menu { display: grid; }
   .main-scroll { padding: 16px; }
-  .row-card { flex: 0 0 150px; }
+  .row-card { flex: 0 0 auto; width: 100%; }
   .row-card-image { height: 160px; }
-  .all-channels-grid { grid-template-columns: repeat(3, 1fr); }
+  .channel-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; overflow-x: visible; }
+  .all-channels-grid { grid-template-columns: repeat(2, 1fr); }
   .hero-stage { display: flex; flex-direction: column; min-height: 0; }
   .hero-stage::after { display: none; }
   .stage-inner { order: 1; display: block; }
@@ -366,8 +367,9 @@ button { cursor: pointer; border: 0; background: none; }
   .login-submit-btn { height: 46px; font-size: 14px; }
 }
 @media (max-width: 480px) {
-  .row-card { flex: 0 0 130px; }
+  .row-card { width: 100%; }
   .row-card-image { height: 140px; }
+  .channel-row { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .all-channels-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .topbar-bell { display: none; }
   .topbar-avatar { width: 30px; height: 30px; }
@@ -395,8 +397,9 @@ button { cursor: pointer; border: 0; background: none; }
   .sub-pay-btn { height: 48px; font-size: 13px; }
 }
 @media (max-width: 360px) {
-  .row-card { flex: 0 0 110px; }
+  .row-card { width: 100%; }
   .row-card-image { height: 120px; }
+  .channel-row { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .all-channels-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .topbar-search input { font-size: 11px; }
   .login-promo { min-height: 150px; }

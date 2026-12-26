@@ -14,6 +14,7 @@ export interface AccountUser {
   passwordHash: string
   createdAt: number
   role: 'user'
+  banned?: boolean
 }
 
 export interface AccountSubscription {
@@ -304,6 +305,7 @@ async function listAll(prefix: string): Promise<{ pathname: string }[]> {
 export interface AdminAccount extends PublicUser {
   subscription: AccountSubscription | null
   active: boolean
+  banned: boolean
 }
 
 export async function listAccounts(): Promise<AdminAccount[]> {
@@ -324,8 +326,18 @@ export async function listAccounts(): Promise<AdminAccount[]> {
       ...publicUser(user),
       subscription,
       active: !!subscription && subscription.expiresAt > Date.now(),
+      banned: !!user.banned,
     })
   }
   accounts.sort((a, b) => b.createdAt - a.createdAt)
   return accounts
+}
+
+export async function setUserBanned(email: string, banned: boolean): Promise<AccountUser> {
+  const normalized = normalizeEmail(email)
+  const user = await getUser(normalized)
+  if (!user) throw new Error('Account not found')
+  user.banned = banned
+  await writeJson(userPath(normalized), user)
+  return user
 }

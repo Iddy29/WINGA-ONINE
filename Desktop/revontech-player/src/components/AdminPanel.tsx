@@ -5,7 +5,7 @@ import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
 import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE, CLVER_DEFAULT_KEY } from '../lib/clver'
 import type { ClverCatalog, ClverChannel } from '../lib/clver'
-import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription, fetchAdminPlans, saveAdminPlans } from '../lib/account'
+import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription, adminSetUserBanned, fetchAdminPlans, saveAdminPlans } from '../lib/account'
 import type { AdminAccount, PlanSetting } from '../lib/account'
 import { getAdminPass } from '../lib/auth'
 import { getChannelSource, setChannelSource } from '../lib/source'
@@ -44,6 +44,7 @@ export default function AdminPanel({ onLogout }: Props) {
   const [activatingEmail, setActivatingEmail] = useState('')
   const [activationMsg, setActivationMsg] = useState('')
   const [activationError, setActivationError] = useState('')
+  const [banningEmail, setBanningEmail] = useState('')
   const [apiKey, setApiKeyState] = useState(getClverKey())
   const [apiCatalog, setApiCatalog] = useState<ClverCatalog | null>(null)
   const [apiLoading, setApiLoading] = useState(false)
@@ -72,6 +73,10 @@ export default function AdminPanel({ onLogout }: Props) {
     if (activeTab === 'accounts') loadAccounts()
     if (activeTab === 'pricing') loadPricing()
   }, [activeTab])
+
+  useEffect(() => {
+    loadAccounts()
+  }, [])
 
   async function loadPricing() {
     setPricingLoading(true)
@@ -157,6 +162,22 @@ export default function AdminPanel({ onLogout }: Props) {
       setActivationError(e instanceof Error ? e.message : String(e))
     } finally {
       setActivatingEmail('')
+    }
+  }
+
+  async function handleBan(email: string, banned: boolean) {
+    if (!confirm(banned ? `Ban ${email}? They will no longer be able to log in.` : `Unban ${email}? They will be able to log in again.`)) return
+    setBanningEmail(email)
+    setActivationMsg('')
+    setActivationError('')
+    try {
+      await adminSetUserBanned(getAdminPass(), email, banned)
+      setActivationMsg(banned ? `Banned ${email}` : `Unbanned ${email}`)
+      await loadAccounts()
+    } catch (e) {
+      setActivationError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBanningEmail('')
     }
   }
 
@@ -291,6 +312,37 @@ export default function AdminPanel({ onLogout }: Props) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Channels</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#FFD400]"><Tv2 size={15} /></span>
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-white">{channels.length}</p>
+          </div>
+          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Accounts</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#8893A5]"><Users size={15} /></span>
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-white">{accountStats.total}</p>
+          </div>
+          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Paid accounts</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#FFD400]"><Tag size={15} /></span>
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-[#FFD400]">{accountStats.paid}</p>
+          </div>
+          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Active subs</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#22C55E]"><KeyRound size={15} /></span>
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-[#22C55E]">{accountStats.active}</p>
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#1A2235] bg-[#0D1220] p-3">
           <span className="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[#8893A5]"><Radio size={14} /> Channel source</span>
           <div className="flex gap-1 rounded-xl bg-[#05070D] p-1">
@@ -781,6 +833,9 @@ export default function AdminPanel({ onLogout }: Props) {
                                   {account.active ? 'ACTIVE' : isPending ? 'PENDING' : isCancelled ? 'CANCELLED' : 'EXPIRED'}
                                 </span>
                               )}
+                              {account.banned && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#E50914] text-white">BANNED</span>
+                              )}
                             </div>
                             <p className="text-[11px] text-[#8893A5] mt-0.5">
                               {account.name ? `${account.name} · ` : ''}Joined {new Date(account.createdAt).toLocaleDateString()}
@@ -800,7 +855,7 @@ export default function AdminPanel({ onLogout }: Props) {
                           )}
                         </div>
                         <div className="px-4 pb-4 pt-3 border-t border-[#1A2235]/70 flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-semibold text-[#8893A5]">Manual activation</span>
+                          <span className="text-[11px] font-semibold text-[#8893A5]">Manual package update</span>
                           <select
                             value={selectedPlan}
                             onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
@@ -826,6 +881,17 @@ export default function AdminPanel({ onLogout }: Props) {
                               Deactivate
                             </button>
                           )}
+                          <button
+                            onClick={() => handleBan(account.email, !account.banned)}
+                            disabled={banningEmail === account.email}
+                            className={`ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 ${
+                              account.banned
+                                ? 'bg-[#16A34A]/20 text-[#22C55E] hover:bg-[#16A34A]/40'
+                                : 'bg-[#E50914]/20 text-[#FF6B72] hover:bg-[#E50914]/40'
+                            }`}
+                          >
+                            {banningEmail === account.email ? 'Working...' : account.banned ? 'Unban user' : 'Ban user'}
+                          </button>
                         </div>
                       </div>
                     )

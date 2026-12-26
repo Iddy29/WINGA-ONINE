@@ -5,7 +5,7 @@ import crypto from 'crypto'
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription, getCustomChannels, saveCustomChannels, getPlans, effectivePrice, savePlans } from './api/_lib/auth'
+import { createUser, verifyUser, publicUser, signToken, verifyToken, bearerToken, getUser, getSubscription, saveSubscription, saveOrder, getOrder, listAccounts, SUBSCRIPTION_PLANS, activateSubscriptionForEmail, deactivateSubscription, getCustomChannels, saveCustomChannels, getPlans, effectivePrice, savePlans, setUserBanned } from './api/_lib/auth'
 
 for (const file of ['.env.local', '.env']) {
   try {
@@ -193,6 +193,7 @@ app.post('/api/auth/login', async (req: any, res: any) => {
   try {
     const user = await verifyUser(req.body?.email, req.body?.password)
     if (!user) return res.status(401).json({ ok: false, error: 'Invalid email or password' })
+    if (user.banned) return res.status(403).json({ ok: false, error: 'Your account has been banned. Please contact support.' })
     res.json({ ok: true, token: signToken(user), user: publicUser(user) })
   } catch (e: any) {
     res.status(400).json({ ok: false, error: e?.message || 'Could not sign in' })
@@ -205,6 +206,7 @@ app.get('/api/auth/me', async (req: any, res: any) => {
   try {
     const user = await getUser(payload.email)
     if (!user) return res.status(401).json({ ok: false, error: 'Account not found' })
+    if (user.banned) return res.status(403).json({ ok: false, error: 'Your account has been banned. Please contact support.' })
     const subscription = await getSubscription(payload.email)
     res.json({ ok: true, user: publicUser(user), subscription })
   } catch (e: any) {
@@ -227,6 +229,20 @@ app.get('/api/admin/accounts', async (req: any, res: any) => {
     })
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message || 'Could not load accounts' })
+  }
+})
+
+app.post('/api/admin/ban', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  const email = String(req.body?.email || '').trim().toLowerCase()
+  if (!email) return res.status(400).json({ ok: false, error: 'Missing account email' })
+  try {
+    const user = await setUserBanned(email, !!req.body?.banned)
+    res.json({ ok: true, email: user.email, banned: !!user.banned })
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: e?.message || 'Could not update account' })
   }
 })
 

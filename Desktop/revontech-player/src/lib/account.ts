@@ -27,6 +27,7 @@ export interface AccountState {
 export interface AdminAccount extends AccountUser {
   subscription: AccountSubscription | null
   active: boolean
+  banned: boolean
 }
 
 export function getAuthToken(): string | null {
@@ -143,6 +144,16 @@ export async function fetchAdminPlans(adminPass: string): Promise<Record<string,
   const data = await readJson(res)
   if (!res.ok || !data.ok) throw new Error(data.error || `Could not load plans (HTTP ${res.status})`)
   return data.plans as Record<string, PlanSetting>
+}
+
+export async function adminSetUserBanned(adminPass: string, email: string, banned: boolean): Promise<void> {
+  const res = await fetch('/api/admin/ban', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': adminPass },
+    body: JSON.stringify({ email, banned }),
+  })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Could not update account (HTTP ${res.status})`)
 }
 
 export async function saveAdminPlans(adminPass: string, plans: Record<string, PlanSetting>): Promise<Record<string, PlanSetting>> {

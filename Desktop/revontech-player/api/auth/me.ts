@@ -13,6 +13,7 @@ export default async function handler(req: any, res: any) {
   try {
     const user = await getUser(payload.email)
     if (!user) return res.status(401).json({ ok: false, error: 'Account not found' })
+    if (user.banned) return res.status(403).json({ ok: false, error: 'Your account has been banned. Please contact support.' })
     const subscription = await getSubscription(payload.email)
     return res.json({ ok: true, user: publicUser(user), subscription })
   } catch (e: any) {

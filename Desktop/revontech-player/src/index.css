@@ -620,6 +620,7 @@ button { cursor: pointer; border: 0; background: none; }
 .sub-network-card.selected { border-color: var(--yellow); background: rgba(255,212,0,.04); color: #fff; }
 .sub-net-check { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--yellow); display: grid; place-items: center; color: #05070D; }
 .sub-net-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.sub-net-logo { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; border-radius: 4px; }
 .sub-net-name { font-size: 12px; font-weight: 600; }
 
 /* Phone input */

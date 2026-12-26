@@ -20,12 +20,13 @@ interface Props {
 }
 
 type Stage = 'form' | 'pending' | 'awaiting' | 'success'
-type NetworkId = 'mpesa' | 'airtel' | 'tigo'
+type NetworkId = 'mpesa' | 'airtel' | 'tigo' | 'halotel'
 
-const NETWORKS: { id: NetworkId; label: string; color: string }[] = [
-  { id: 'mpesa', label: 'M-Pesa', color: '#22C55E' },
-  { id: 'airtel', label: 'Airtel Money', color: '#EF4444' },
-  { id: 'tigo', label: 'Tigo Pesa', color: '#3B82F6' },
+const NETWORKS: { id: NetworkId; label: string; color: string; logo: string }[] = [
+  { id: 'mpesa', label: 'M-Pesa', color: '#22C55E', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Vodacom_M-Pesa_Logo.svg/120px-Vodacom_M-Pesa_Logo.svg.png' },
+  { id: 'airtel', label: 'Airtel Money', color: '#EF4444', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Airtel_logo.svg/100px-Airtel_logo.svg.png' },
+  { id: 'tigo', label: 'Tigo Pesa', color: '#0066CC', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Tigo_logo.svg/100px-Tigo_logo.svg.png' },
+  { id: 'halotel', label: 'Halotel', color: '#FF6600', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Halotel_logo.svg/100px-Halotel_logo.svg.png' },
 ]
 
 export default function SubscriptionModal({ open, onClose, onSubscribed, channelName }: Props) {
@@ -79,7 +80,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
   async function handlePay() {
     setError('')
-    if (!network) { setError('Please select your payment network (M-Pesa, Airtel Money, or Tigo Pesa).'); return }
+    if (!network) { setError('Please select your payment network (M-Pesa, Airtel Money, Tigo Pesa, or Halotel).'); return }
     const msisdn = normalizePhone(phone)
     if (!msisdn) { setError('Enter a valid Tanzanian number, e.g. 0712 345 678'); return }
     setLoading(true)
@@ -163,7 +164,8 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
                       className={`sub-network-card${selected ? ' selected' : ''}`}
                     >
                       {selected && <span className="sub-net-check"><Check size={12} strokeWidth={3} /></span>}
-                      <span className="sub-net-dot" style={{ background: net.color }} />
+                      <img src={net.logo} alt={net.label} className="sub-net-logo" onError={(e) => { const t = e.currentTarget; t.style.display = 'none'; const dot = t.nextElementSibling as HTMLElement | null; if (dot) dot.style.display = 'block' }} />
+                      <span className="sub-net-dot" style={{ background: net.color, display: 'none' } as React.CSSProperties} />
                       <span className="sub-net-name">{net.label}</span>
                     </button>
                   )
@@ -184,7 +186,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
                   autoComplete="tel"
                 />
               </div>
-              <p className="sub-phone-hint">Works with M-Pesa, Airtel Money and Tigo Pesa. You will approve the payment with a USSD prompt on your phone.</p>
+              <p className="sub-phone-hint">Works with M-Pesa, Airtel Money, Tigo Pesa and Halotel. You will approve the payment with a USSD prompt on your phone.</p>
             </div>
 
             {/* Payment Summary */}

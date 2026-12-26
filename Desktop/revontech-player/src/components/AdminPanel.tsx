@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ArrowLeft, Globe, KeyRound, LogOut, Radio, Tag, Tv2, Users } from 'lucide-react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
@@ -266,40 +267,46 @@ export default function AdminPanel({ onLogout }: Props) {
 
   return (
     <div className="min-h-screen bg-[#05070D] text-white">
-      <header className="sticky top-0 z-40 bg-[#05070D]/95 backdrop-blur border-b border-[#1A2235]">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <a href="/" className="text-[#8893A5] hover:text-white transition-colors">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-            </a>
-            <h1 className="text-xl font-black">
-              <span className="text-red-500">KI</span>TONGA TV Admin
-            </h1>
-          </div>
+      <header className="sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-xl border-b border-[#1A2235]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="text-sm text-[#8893A5]">{channels.length} channels</span>
-            <button onClick={onLogout} className="text-xs bg-[#131A2B] hover:bg-[#E50914] px-3 py-1.5 rounded-lg transition-colors">
-              Logout
+            <a href="/" className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#131A2B] border border-[#1A2235] text-[#8893A5] hover:text-white hover:border-[#FFD400]/40 transition-colors" aria-label="Back to site">
+              <ArrowLeft size={18} />
+            </a>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFD400] text-[#05070D]"><Tv2 size={18} /></span>
+            <div className="leading-tight">
+              <h1 className="text-sm font-extrabold tracking-tight text-white">KITONGA <span className="text-[#FFD400]">TV</span></h1>
+              <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#8893A5]">Admin Panel</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1A2235] bg-[#0D1220] px-3 py-1.5 text-[11px] font-semibold text-[#8893A5]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" /> {channels.length} channels
+            </span>
+            <button onClick={onLogout} className="inline-flex items-center gap-1.5 rounded-xl bg-[#131A2B] border border-[#1A2235] px-3 py-2 text-xs font-semibold text-[#C7CDD8] hover:bg-[#E50914] hover:border-[#E50914] hover:text-white transition-colors">
+              <LogOut size={14} /> Logout
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
-        <div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-[#1A2235] bg-[#0D1220] p-3">
-          <span className="text-xs font-semibold text-[#8893A5]">Channel source</span>
-          <button
-            onClick={() => { setChannelSource('api'); setChannelSourceState('api') }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${channelSource === 'api' ? 'bg-[#E50914] text-white' : 'bg-[#131A2B] text-[#8893A5] hover:bg-[#1A2235]'}`}
-          >
-            API (priority)
-          </button>
-          <button
-            onClick={() => { setChannelSource('cdn'); setChannelSourceState('cdn') }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${channelSource === 'cdn' ? 'bg-[#E50914] text-white' : 'bg-[#131A2B] text-[#8893A5] hover:bg-[#1A2235]'}`}
-          >
-            CDN token (fallback)
-          </button>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#1A2235] bg-[#0D1220] p-3">
+          <span className="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[#8893A5]"><Radio size={14} /> Channel source</span>
+          <div className="flex gap-1 rounded-xl bg-[#05070D] p-1">
+            <button
+              onClick={() => { setChannelSource('api'); setChannelSourceState('api') }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${channelSource === 'api' ? 'bg-[#FFD400] text-[#05070D]' : 'text-[#8893A5] hover:text-white'}`}
+            >
+              API (priority)
+            </button>
+            <button
+              onClick={() => { setChannelSource('cdn'); setChannelSourceState('cdn') }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${channelSource === 'cdn' ? 'bg-[#FFD400] text-[#05070D]' : 'text-[#8893A5] hover:text-white'}`}
+            >
+              CDN token (fallback)
+            </button>
+          </div>
           <span className="ml-auto text-[11px] text-[#6B7280]">
             {channelSource === 'api'
               ? 'API channels load first. CDN token is only used if the API is unavailable.'
@@ -307,27 +314,26 @@ export default function AdminPanel({ onLogout }: Props) {
           </span>
         </div>
 
-        <div className="flex gap-2 mb-6">
-          <button onClick={() => setActiveTab('token')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'token' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
-            Token Dashboard
-          </button>
-          <button onClick={() => setActiveTab('channels')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'channels' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
-            Channel Manager
-          </button>
-          <button onClick={() => setActiveTab('api')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'api' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
-            API Channels
-          </button>
-          <button onClick={() => setActiveTab('accounts')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'accounts' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
-            Paid Accounts
-          </button>
-          <button onClick={() => setActiveTab('pricing')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === 'pricing' ? 'bg-[#0d0e11] text-white shadow-md' : 'bg-[#151619] text-[#92939a] hover:text-[#f7f5f2]'}`}>
-            Pricing &amp; Offers
-          </button>
+        <div className="flex gap-1.5 mb-6 overflow-x-auto pb-1 scrollbar-none rounded-2xl border border-[#1A2235] bg-[#0D1220] p-1.5">
+          {([
+            { id: 'token', label: 'Token Dashboard', icon: KeyRound },
+            { id: 'channels', label: 'Channel Manager', icon: Tv2 },
+            { id: 'api', label: 'API Channels', icon: Globe },
+            { id: 'accounts', label: 'Paid Accounts', icon: Users },
+            { id: 'pricing', label: 'Pricing & Offers', icon: Tag },
+          ] as const).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
+                activeTab === id
+                  ? 'bg-[#FFD400] text-[#05070D] shadow-lg shadow-[#FFD400]/10'
+                  : 'text-[#8893A5] hover:text-white hover:bg-[#131A2B]'
+              }`}
+            >
+              <Icon size={16} /> {label}
+            </button>
+          ))}
         </div>
 
         {activeTab === 'token' && (

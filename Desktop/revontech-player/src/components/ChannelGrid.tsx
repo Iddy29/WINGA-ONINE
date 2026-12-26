@@ -50,7 +50,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
   const [search, setSearch] = useState('')
   const [activeNav, setActiveNav] = useState('all')
   const [activePill, setActivePill] = useState('All')
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(typeof window !== 'undefined' && window.innerWidth > 768)
 
   const availableChannels = channels.filter(
     (ch) => ch.isActive && ch.visibleOnWebsite !== false,

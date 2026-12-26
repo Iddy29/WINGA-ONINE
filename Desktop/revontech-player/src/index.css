@@ -323,7 +323,7 @@ button { cursor: pointer; border: 0; background: none; }
 }
 @media (max-width: 768px) {
   :root { --sidebar-w: 0px; }
-  .sidebar { transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.4); }
+  .sidebar { width: 280px; transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.4); }
   .sidebar:not(.collapsed) { transform: translateX(0); }
   .sidebar-backdrop { display: block; }
   .main-area { margin-left: 0; }

@@ -52,7 +52,8 @@ const PLANS_PATH = 'settings/plans.json'
 
 export function effectivePrice(plan: PlanSetting): number {
   const offer = Number(plan.offer)
-  return offer > 0 ? offer : Number(plan.amount)
+  const amount = Number(plan.amount)
+  return offer > 0 && offer < amount ? offer : amount
 }
 
 export async function getPlans(): Promise<Record<string, PlanSetting>> {

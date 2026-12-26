@@ -345,17 +345,36 @@ button { cursor: pointer; border: 0; background: none; }
 /* Left promo */
 .login-promo {
   flex: 0 0 55%; position: relative; overflow: hidden;
-  background: linear-gradient(135deg, #07152F 0%, #0D2040 40%, #07152F 100%);
+  background: #07152F;
   display: flex; align-items: flex-end;
 }
-.login-promo-overlay {
-  position: absolute; inset: 0;
-  background:
-    radial-gradient(ellipse at 30% 40%, rgba(0,132,61,.08), transparent 50%),
-    radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.08), transparent 50%),
-    radial-gradient(ellipse at 50% 80%, rgba(255,215,0,.06), transparent 60%);
+.login-stadium-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: 0;
 }
-.login-promo-content { position: relative; z-index: 2; padding: 48px 52px; }
+.login-promo-overlay {
+  position: absolute; inset: 0; z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(7,21,47,.85) 0%, rgba(7,21,47,.4) 50%, rgba(7,21,47,.7) 100%),
+    radial-gradient(ellipse at 30% 40%, rgba(0,132,61,.06), transparent 50%),
+    radial-gradient(ellipse at 70% 30%, rgba(229,9,20,.06), transparent 50%);
+}
+.login-promo-content { position: relative; z-index: 2; padding: 48px 52px; max-width: 60%; }
+
+/* Player cutouts — large, no cards, positioned in lower-right */
+.login-player-cutout {
+  position: absolute; bottom: 0; z-index: 3;
+  height: 85%; width: auto; object-fit: contain;
+  pointer-events: none;
+}
+.login-player-cutout.simba {
+  right: 30%;
+  filter: hue-rotate(340deg) saturate(1.3) brightness(1.05) drop-shadow(0 0 20px rgba(0,0,0,.3));
+}
+.login-player-cutout.yanga {
+  right: 0;
+  filter: hue-rotate(80deg) saturate(1.2) brightness(1.05) drop-shadow(0 0 20px rgba(0,0,0,.3));
+}
 .login-promo-players {
   position: absolute; bottom: 0; left: 0; right: 0; z-index: 1;
   display: flex; align-items: flex-end; justify-content: center; gap: 8px;
@@ -446,10 +465,11 @@ button { cursor: pointer; border: 0; background: none; }
 /* Responsive */
 @media (max-width: 768px) {
   .login-split { flex-direction: column; }
-  .login-promo { flex: 0 0 auto; min-height: 200px; }
-  .login-promo-content { padding: 28px 24px; }
-  .login-promo-headline { font-size: 24px; margin-bottom: 16px; }
-  .login-player { width: 100px; height: 160px; border-radius: 12px 12px 0 0; }
+  .login-promo { flex: 0 0 auto; min-height: 240px; }
+  .login-promo-content { padding: 24px 24px; max-width: 100%; }
+  .login-promo-headline { font-size: 22px; margin-bottom: 14px; }
+  .login-player-cutout { height: 70%; }
+  .login-player-cutout.simba { right: 20%; }
   .login-form-side { padding: 24px 16px; }
   .login-panel { padding: 24px 20px; }
 }

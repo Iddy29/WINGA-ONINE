@@ -37,6 +37,7 @@ export default function LoginScreen({ onAuth }: Props) {
     <div className="login-split">
       {/* Left promotional section */}
       <div className="login-promo">
+        <img src="/players/player0.jpg" alt="" className="login-stadium-bg" onError={(e) => { e.currentTarget.style.display = 'none' }} />
         <div className="login-promo-overlay" />
         <div className="login-promo-content">
           <div className="login-promo-brand">
@@ -53,10 +54,8 @@ export default function LoginScreen({ onAuth }: Props) {
             <span className="login-team-label">Yanga SC</span>
           </div>
         </div>
-        <div className="login-promo-players">
-          <img src="/players/player0.jpg" alt="Simba SC player" className="login-player simba" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-          <img src="/players/player1.jpg" alt="Yanga SC player" className="login-player yanga" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-        </div>
+        <img src="/players/player0.jpg" alt="Simba SC player" className="login-player-cutout simba" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+        <img src="/players/player1.jpg" alt="Yanga SC player" className="login-player-cutout yanga" onError={(e) => { e.currentTarget.style.display = 'none' }} />
       </div>
 
       {/* Right authentication section */}

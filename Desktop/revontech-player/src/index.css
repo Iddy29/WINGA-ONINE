@@ -482,7 +482,7 @@ button { cursor: pointer; border: 0; background: none; }
 .login-player.yanga {
   filter: hue-rotate(80deg) saturate(1.2) brightness(1.05);
 }
-.login-promo-brand { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.login-promo-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .login-promo-name { font-size: 32px; font-weight: 800; color: #fff; letter-spacing: .02em; text-transform: uppercase; }
 .login-promo-site { font-size: 15px; font-weight: 600; color: #FFD700; text-transform: uppercase; }
 .login-promo-tagline { font-size: 13px; color: rgba(255,255,255,.55); font-weight: 500; margin-bottom: 20px; letter-spacing: .06em; text-transform: uppercase; }

@@ -39,6 +39,7 @@ export interface OrderStatusResult {
   ok: boolean
   paid: boolean
   pendingApproval?: boolean
+  failed?: boolean
   status?: string
   expiresAt?: number
   error?: string
@@ -96,14 +97,14 @@ export function subscriptionDaysLeft(sub: ActiveSubscription): number {
   return Math.max(0, Math.ceil((sub.expiresAt - Date.now()) / 86400000))
 }
 
-export async function createSubscriptionOrder(plan: PlanId, phone: string): Promise<CreateOrderResult> {
+export async function createSubscriptionOrder(plan: PlanId, phone: string, network?: string): Promise<CreateOrderResult> {
   const res = await fetch('/api/subscriptions/create', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getAuthToken() || ''}`,
     },
-    body: JSON.stringify({ plan, phone }),
+    body: JSON.stringify({ plan, phone, network }),
   })
   const data = (await res.json().catch(() => ({}))) as CreateOrderResult
   if (!res.ok || !data.ok) {

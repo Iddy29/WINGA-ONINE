@@ -1,13 +1,20 @@
 import process from 'node:process'
-import { bearerToken, verifyToken, saveOrder } from '../_lib/auth.js'
+import { bearerToken, verifyToken, saveOrder, getUser } from '../_lib/auth.js'
 
-const PLANS: Record<string, { amount: number; days: number }> = {
-  day: { amount: 1000, days: 1 },
-  week: { amount: 3000, days: 7 },
-  month: { amount: 5000, days: 30 },
+const PLANS: Record<string, { amount: number; days: number; label: string }> = {
+  day: { amount: 1000, days: 1, label: '1 Day' },
+  week: { amount: 3000, days: 7, label: '1 Week' },
+  month: { amount: 5000, days: 30, label: '1 Month' },
 }
 
-const FIMIPAY_BASE = process.env.FIMIPAY_BASE_URL || 'https://fimipay.com/api/v1'
+const NETWORK_LABELS: Record<string, string> = {
+  mpesa: 'M-Pesa',
+  airtel: 'Airtel Money',
+  tigo: 'Tigo Pesa',
+  halotel: 'Halotel',
+}
+
+const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
 
 function normalizePhone(input: string): string | null {
   const digits = String(input || '').replace(/\D/g, '')
@@ -35,6 +42,8 @@ export default async function handler(req: any, res: any) {
   if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
   if (!phone) return res.status(400).json({ ok: false, error: 'Enter a valid Tanzanian phone number, e.g. 0712 345 678' })
 
+  const network = String(body.network || '')
+  const networkLabel = NETWORK_LABELS[network] || ''
   const orderId = `winga_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   const baseOrder = {
     email: payload.email,
@@ -42,12 +51,14 @@ export default async function handler(req: any, res: any) {
     amount: plan.amount,
     days: plan.days,
     phone,
+    network,
     createdAt: Date.now(),
     status: 'PENDING',
   }
 
-  const key = process.env.FIMIPAY_SECRET_KEY
-  if (!key) {
+  const apiKey = process.env.DSN_API_KEY
+  const userId = process.env.DSN_USER_ID
+  if (!apiKey || !userId) {
     if (process.env.PAYMENTS_DEMO === '1') {
       const demoId = `demo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
       await saveOrder(demoId, { ...baseOrder, orderId: demoId, demo: true })
@@ -62,36 +73,55 @@ export default async function handler(req: any, res: any) {
     }
     return res.status(503).json({
       ok: false,
-      error: 'Mobile money is not configured yet. Set FIMIPAY_SECRET_KEY (and optionally PAYMENTS_DEMO=1 for testing).',
+      error: 'Mobile money is not configured yet. Set DSN_API_KEY and DSN_USER_ID.',
     })
   }
 
   try {
-    const response = await fetch(`${FIMIPAY_BASE}/payment/create_order`, {
+    const user = await getUser(payload.email).catch(() => null)
+    const customerName = user?.name || payload.email.split('@')[0] || 'Kitonga TV Customer'
+    const description = `Kitonga TV - ${plan.label} subscription${networkLabel ? ` (${networkLabel})` : ''}`
+
+    const response = await fetch(`${DSN_BASE}/collect`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': apiKey,
+        'X-User-Id': userId,
+      },
       body: JSON.stringify({
-        buyer_phone: phone,
         amount: plan.amount,
-        currency: 'TZS',
-        order_id: orderId,
-        payment_method: 'mobile',
+        customer_phone: phone,
+        customer_name: customerName,
+        description,
       }),
     })
     const data: any = await response.json().catch(() => null)
-    if (!response.ok || !data || data.status !== 'success') {
-      return res.status(502).json({ ok: false, error: data?.message || data?.error || 'Could not start the mobile money payment' })
+    if (!response.ok || !data || data.status !== 'success' || !data.order_id) {
+      return res.status(502).json({
+        ok: false,
+        error: data?.message || data?.error || data?.description || 'Could not start the mobile money payment',
+      })
     }
-    const gatewayOrderId = data.data?.order_id || orderId
-    await saveOrder(gatewayOrderId, { ...baseOrder, orderId: gatewayOrderId })
+
+    const dsnOrderId = String(data.order_id)
+    await saveOrder(dsnOrderId, {
+      ...baseOrder,
+      orderId: dsnOrderId,
+      reference: data.reference || dsnOrderId,
+      gatewayReference: data.gateway_reference || '',
+      dsnStatus: data.payment_status || 'processing',
+      status: 'PROCESSING',
+    })
+
     return res.json({
       ok: true,
       demo: false,
-      orderId: gatewayOrderId,
+      orderId: dsnOrderId,
       amount: plan.amount,
       days: plan.days,
-      paymentStatus: data.data?.payment_status,
-      message: data.message,
+      paymentStatus: data.payment_status || 'processing',
+      message: data.message || 'Check your phone to approve the payment.',
     })
   } catch (e: any) {
     return res.status(502).json({ ok: false, error: e?.message || 'Payment gateway unavailable' })

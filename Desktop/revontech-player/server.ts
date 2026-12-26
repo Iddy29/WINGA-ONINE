@@ -23,12 +23,23 @@ const PORT = process.env.PORT || 3000
 const FIMIPAY_BASE = process.env.FIMIPAY_BASE_URL || 'https://fimipay.com/api/v1'
 const FIMIPAY_KEY = process.env.FIMIPAY_SECRET_KEY || ''
 const FIMIPAY_WEBHOOK_SECRET = process.env.FIMIPAY_WEBHOOK_SECRET || ''
+const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
+const DSN_API_KEY = process.env.DSN_API_KEY || ''
+const DSN_USER_ID = process.env.DSN_USER_ID || ''
+const DSN_FAILED = ['failed', 'cancelled', 'expired']
 const PAYMENTS_DEMO = process.env.PAYMENTS_DEMO === '1'
 
-const PLANS: Record<string, { amount: number; days: number }> = {
-  day: { amount: 1000, days: 1 },
-  week: { amount: 3000, days: 7 },
-  month: { amount: 5000, days: 30 },
+const PLANS: Record<string, { amount: number; days: number; label: string }> = {
+  day: { amount: 1000, days: 1, label: '1 Day' },
+  week: { amount: 3000, days: 7, label: '1 Week' },
+  month: { amount: 5000, days: 30, label: '1 Month' },
+}
+
+const NETWORK_LABELS: Record<string, string> = {
+  mpesa: 'M-Pesa',
+  airtel: 'Airtel Money',
+  tigo: 'Tigo Pesa',
+  halotel: 'Halotel',
 }
 
 function normalizePhone(input: string): string | null {
@@ -261,6 +272,8 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
   if (!plan) return res.status(400).json({ ok: false, error: 'Invalid plan' })
   if (!phone) return res.status(400).json({ ok: false, error: 'Enter a valid Tanzanian phone number, e.g. 0712 345 678' })
 
+  const network = String(req.body?.network || '')
+  const networkLabel = NETWORK_LABELS[network] || ''
   const orderId = `winga_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   const baseOrder = {
     email: payload.email,
@@ -268,11 +281,12 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
     amount: plan.amount,
     days: plan.days,
     phone,
+    network,
     createdAt: Date.now(),
     status: 'PENDING',
   }
 
-  if (!FIMIPAY_KEY) {
+  if (!DSN_API_KEY || !DSN_USER_ID) {
     if (PAYMENTS_DEMO) {
       const demoId = `demo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
       await saveOrder(demoId, { ...baseOrder, orderId: demoId, demo: true })
@@ -287,42 +301,52 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
     }
     return res.status(503).json({
       ok: false,
-      error: 'Mobile money is not configured yet. Set FIMIPAY_SECRET_KEY (and optionally PAYMENTS_DEMO=1 for testing).',
+      error: 'Mobile money is not configured yet. Set DSN_API_KEY and DSN_USER_ID.',
     })
   }
 
   try {
-    const response = await fetch(`${FIMIPAY_BASE}/payment/create_order`, {
+    const user = await getUser(payload.email).catch(() => null)
+    const customerName = user?.name || payload.email.split('@')[0] || 'Kitonga TV Customer'
+    const description = `Kitonga TV - ${plan.label} subscription${networkLabel ? ` (${networkLabel})` : ''}`
+    const response = await fetch(`${DSN_BASE}/collect`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${FIMIPAY_KEY}`,
+        'X-API-Key': DSN_API_KEY,
+        'X-User-Id': DSN_USER_ID,
       },
       body: JSON.stringify({
-        buyer_phone: phone,
         amount: plan.amount,
-        currency: 'TZS',
-        order_id: orderId,
-        payment_method: 'mobile',
+        customer_phone: phone,
+        customer_name: customerName,
+        description,
       }),
     })
     const data: any = await response.json().catch(() => null)
-    if (!response.ok || !data || data.status !== 'success') {
+    if (!response.ok || !data || data.status !== 'success' || !data.order_id) {
       return res.status(502).json({
         ok: false,
-        error: data?.message || data?.error || 'Could not start the mobile money payment',
+        error: data?.message || data?.error || data?.description || 'Could not start the mobile money payment',
       })
     }
-    const gatewayOrderId = data.data?.order_id || orderId
-    await saveOrder(gatewayOrderId, { ...baseOrder, orderId: gatewayOrderId })
+    const dsnOrderId = String(data.order_id)
+    await saveOrder(dsnOrderId, {
+      ...baseOrder,
+      orderId: dsnOrderId,
+      reference: data.reference || dsnOrderId,
+      gatewayReference: data.gateway_reference || '',
+      dsnStatus: data.payment_status || 'processing',
+      status: 'PROCESSING',
+    })
     res.json({
       ok: true,
       demo: false,
-      orderId: gatewayOrderId,
+      orderId: dsnOrderId,
       amount: plan.amount,
       days: plan.days,
-      paymentStatus: data.data?.payment_status,
-      message: data.message,
+      paymentStatus: data.payment_status || 'processing',
+      message: data.message || 'Check your phone to approve the payment.',
     })
   } catch (e: any) {
     res.status(502).json({ ok: false, error: e?.message || 'Payment gateway unavailable' })
@@ -346,9 +370,18 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
   const plan = PLANS[planId]
   if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
 
-  const finish = async (paid: boolean, status: string) => {
+  const finish = async (paid: boolean, status: string, failed = false) => {
     if (!paid) {
-      return res.json({ ok: true, paid: false, pendingApproval: false, status, expiresAt: null, subscription: null })
+      return res.json({
+        ok: true,
+        paid: false,
+        pendingApproval: false,
+        failed,
+        status,
+        expiresAt: null,
+        subscription: null,
+        ...(failed ? { error: 'Payment failed or was cancelled. Please try again.' } : {}),
+      })
     }
 
     const existing = await getSubscription(payload.email).catch(() => null)
@@ -386,22 +419,35 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
     return finish(paid, paid ? 'SUCCESS' : 'PENDING')
   }
 
-  if (!FIMIPAY_KEY) {
+  if (!DSN_API_KEY || !DSN_USER_ID) {
     return res.status(503).json({ ok: false, paid: false, error: 'Payment gateway not configured' })
   }
 
   try {
-    const response = await fetch(`${FIMIPAY_BASE}/payment/order_status`, {
-      method: 'POST',
+    const response = await fetch(`${DSN_BASE}/status/${encodeURIComponent(orderId)}`, {
       headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${FIMIPAY_KEY}`,
+        'X-API-Key': DSN_API_KEY,
+        'X-User-Id': DSN_USER_ID,
       },
-      body: JSON.stringify({ order_id: orderId }),
     })
     const data: any = await response.json().catch(() => null)
-    const status = String(data?.data?.payment_status || '').toUpperCase()
-    return finish(status === 'SUCCESS', status)
+    if (!response.ok || !data) {
+      return res.status(502).json({ ok: false, paid: false, error: data?.message || 'Payment gateway unavailable' })
+    }
+
+    const paymentStatus = String(data.payment_status || '').toLowerCase()
+    const paid = paymentStatus === 'successful'
+    const failed = DSN_FAILED.includes(paymentStatus)
+
+    if (paid) {
+      const expectedAmount = Number(order?.amount || plan.amount)
+      const receivedAmount = Number(data.gross_amount ?? data.amount ?? 0)
+      if (receivedAmount && receivedAmount !== expectedAmount) {
+        return res.status(400).json({ ok: false, paid: false, error: 'Payment amount mismatch' })
+      }
+    }
+
+    return finish(paid, (paymentStatus || 'pending').toUpperCase(), failed)
   } catch (e: any) {
     res.status(502).json({ ok: false, paid: false, error: e?.message || 'Payment gateway unavailable' })
   }

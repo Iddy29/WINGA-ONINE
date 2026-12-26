@@ -57,6 +57,11 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
       attempts += 1
       const result = await checkSubscriptionOrder(orderId, plan)
       if (cancelled) return
+      if (result.ok && result.failed) {
+        setError(result.error || 'Payment failed or was cancelled. Please try again.')
+        setStage('form')
+        return
+      }
       if (result.ok && result.pendingApproval) { setStage('awaiting'); return }
       if (result.ok && result.paid) {
         const sub: ActiveSubscription = {
@@ -85,7 +90,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
     if (!msisdn) { setError('Enter a valid Tanzanian number, e.g. 0712 345 678'); return }
     setLoading(true)
     try {
-      const order = await createSubscriptionOrder(plan, msisdn)
+      const order = await createSubscriptionOrder(plan, msisdn, network || undefined)
       if (!order.orderId) throw new Error('Payment service did not return an order id')
       setOrderId(order.orderId); setDemo(!!order.demo); setStage('pending')
     } catch (e) {

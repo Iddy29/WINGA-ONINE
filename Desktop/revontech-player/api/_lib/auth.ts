@@ -27,6 +27,7 @@ export interface AccountSubscription {
   expiresAt: number
   status: string
   updatedAt: number
+  previousExpiresAt?: number
 }
 
 export interface PublicUser {
@@ -255,7 +256,11 @@ export async function activateSubscriptionForEmail(
 
   const existing = await getSubscription(normalized)
   const now = Date.now()
-  const base = existing && existing.expiresAt > now ? existing.expiresAt : now
+  const base = existing && existing.expiresAt > now
+    ? existing.expiresAt
+    : existing?.previousExpiresAt && existing.previousExpiresAt > now
+      ? existing.previousExpiresAt
+      : now
   const subscription: AccountSubscription = {
     email: normalized,
     plan: options.plan,

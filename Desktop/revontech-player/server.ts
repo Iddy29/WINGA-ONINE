@@ -26,7 +26,8 @@ const FIMIPAY_WEBHOOK_SECRET = process.env.FIMIPAY_WEBHOOK_SECRET || ''
 const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
 const DSN_API_KEY = process.env.DSN_API_KEY || ''
 const DSN_USER_ID = process.env.DSN_USER_ID || ''
-const DSN_FAILED = ['failed', 'cancelled', 'expired']
+const DSN_SUCCESS = ['successful', 'success', 'paid', 'completed']
+const DSN_FAILED = ['failed', 'cancelled', 'expired', 'rejected']
 const PAYMENTS_DEMO = process.env.PAYMENTS_DEMO === '1'
 
 const PLANS: Record<string, { amount: number; days: number; label: string }> = {
@@ -383,6 +384,7 @@ app.post('/api/subscriptions/create', async (req: any, res: any) => {
         customer_phone: phone,
         customer_name: customerName,
         description,
+        order_reference: orderId,
       }),
     })
     const data: any = await response.json().catch(() => null)
@@ -420,6 +422,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
   if (!payload) return res.status(401).json({ ok: false, paid: false, error: 'Please sign in first' })
 
   const orderId = String(req.body?.orderId || '')
+  const submitForReview = req.body?.submitForReview === true
   if (!orderId) return res.status(400).json({ ok: false, paid: false, error: 'Missing order id' })
 
   let order: any = null
@@ -433,6 +436,51 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
   const plan = plans[planId]
   if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
   const planAmount = effectivePrice(plan)
+
+  const submitPending = async (message: string) => {
+    const now = Date.now()
+    const existing = await getSubscription(payload.email).catch(() => null)
+    if (existing && existing.orderId === orderId && existing.status === 'PENDING_APPROVAL') {
+      return res.json({
+        ok: true,
+        paid: false,
+        pendingApproval: true,
+        status: 'PENDING_APPROVAL',
+        expiresAt: null,
+        subscription: existing,
+        message,
+      })
+    }
+
+    const previousExpiresAt = existing && existing.status === 'SUCCESS' && existing.expiresAt > now
+      ? existing.expiresAt
+      : existing?.previousExpiresAt
+    const pending = {
+      email: payload.email,
+      plan: planId,
+      phone: String(order?.phone || ''),
+      orderId,
+      amount: Number(order?.amount || planAmount),
+      startedAt: now,
+      expiresAt: 0,
+      status: 'PENDING_APPROVAL',
+      updatedAt: now,
+      ...(previousExpiresAt ? { previousExpiresAt } : {}),
+    }
+    await saveSubscription(payload.email, pending)
+    if (order) {
+      try { await saveOrder(orderId, { ...order, status: 'PENDING_APPROVAL', submittedAt: now }) } catch { /* keep order as-is */ }
+    }
+    return res.json({
+      ok: true,
+      paid: false,
+      pendingApproval: true,
+      status: 'PENDING_APPROVAL',
+      expiresAt: null,
+      subscription: pending,
+      message,
+    })
+  }
 
   const finish = async (paid: boolean, status: string, failed = false) => {
     if (!paid) {
@@ -453,28 +501,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
       return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: existing.expiresAt, subscription: existing })
     }
 
-    const now = Date.now()
-    const pending = {
-      email: payload.email,
-      plan: planId,
-      phone: String(order?.phone || ''),
-      orderId,
-      amount: Number(order?.amount || planAmount),
-      startedAt: now,
-      expiresAt: 0,
-      status: 'PENDING_APPROVAL',
-      updatedAt: now,
-    }
-    await saveSubscription(payload.email, pending)
-    return res.json({
-      ok: true,
-      paid: false,
-      pendingApproval: true,
-      status: 'PENDING_APPROVAL',
-      expiresAt: null,
-      subscription: pending,
-      message: 'Payment received. Waiting for admin approval.',
-    })
+    return submitPending('Payment received. Waiting for admin approval.')
   }
 
   if (orderId.startsWith('demo_')) {
@@ -500,7 +527,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
     }
 
     const paymentStatus = String(data.payment_status || '').toLowerCase()
-    const paid = paymentStatus === 'successful'
+    const paid = DSN_SUCCESS.includes(paymentStatus)
     const failed = DSN_FAILED.includes(paymentStatus)
 
     if (paid) {
@@ -509,10 +536,22 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
       if (receivedAmount && receivedAmount !== expectedAmount) {
         return res.status(400).json({ ok: false, paid: false, error: 'Payment amount mismatch' })
       }
+      return finish(true, 'SUCCESS')
     }
 
-    return finish(paid, (paymentStatus || 'pending').toUpperCase(), failed)
+    if (failed) {
+      return finish(false, (paymentStatus || 'failed').toUpperCase(), true)
+    }
+
+    if (submitForReview) {
+      return submitPending('Payment submitted for admin approval.')
+    }
+
+    return finish(false, (paymentStatus || 'pending').toUpperCase())
   } catch (e: any) {
+    if (submitForReview && order) {
+      return submitPending('Payment submitted for admin approval.')
+    }
     res.status(502).json({ ok: false, paid: false, error: e?.message || 'Payment gateway unavailable' })
   }
 })

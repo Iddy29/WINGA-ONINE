@@ -17,6 +17,7 @@ export interface AccountSubscription {
   expiresAt: number
   status: string
   updatedAt: number
+  previousExpiresAt?: number
 }
 
 export interface AccountState {

@@ -143,14 +143,14 @@ export async function createSubscriptionOrder(plan: PlanId, phone: string, netwo
   return data
 }
 
-export async function checkSubscriptionOrder(orderId: string, plan: PlanId): Promise<OrderStatusResult> {
+export async function checkSubscriptionOrder(orderId: string, plan: PlanId, submitForReview = false): Promise<OrderStatusResult> {
   const res = await fetch('/api/subscriptions/status', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getAuthToken() || ''}`,
     },
-    body: JSON.stringify({ orderId, plan }),
+    body: JSON.stringify({ orderId, plan, ...(submitForReview ? { submitForReview: true } : {}) }),
   })
   return (await res.json().catch(() => ({ ok: false, paid: false }))) as OrderStatusResult
 }

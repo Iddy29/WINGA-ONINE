@@ -176,7 +176,10 @@ export default function AdminPanel({ onLogout }: Props) {
   }
 
   async function handleActivate(email: string) {
-    const plan = activationPlans[email] || 'week'
+    const account = accounts.find((a) => a.email === email)
+    const subPlan = account?.subscription?.plan
+    const defaultPlan = subPlan === 'day' || subPlan === 'week' || subPlan === 'month' ? subPlan : 'week'
+    const plan = activationPlans[email] || defaultPlan
     if (!confirm(`Activate ${PLAN_LABELS[plan]} subscription for ${email}?`)) return
     setActivatingEmail(email)
     setActivationMsg('')
@@ -1003,7 +1006,9 @@ export default function AdminPanel({ onLogout }: Props) {
                       </thead>
                       <tbody>
                         {pagedAccounts.map((account) => {
-                          const selectedPlan = activationPlans[account.email] || 'week'
+                          const subPlan = account.subscription?.plan
+                          const defaultPlan = subPlan === 'day' || subPlan === 'week' || subPlan === 'month' ? subPlan : 'week'
+                          const selectedPlan = activationPlans[account.email] || defaultPlan
                           const subStatus = account.subscription?.status || ''
                           const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
                           const statusBadge = account.banned

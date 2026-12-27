@@ -90,6 +90,7 @@ export default async function handler(req: any, res: any) {
         customer_phone: phone,
         customer_name: customerName,
         description,
+        order_reference: orderId,
       }),
     })
     const data: any = await response.json().catch(() => null)

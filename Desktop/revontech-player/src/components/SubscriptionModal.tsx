@@ -40,6 +40,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   const [demo, setDemo] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [slow, setSlow] = useState(false)
   const [livePlans, setLivePlans] = useState<LivePlan[] | null>(null)
   const subscribedRef = useRef(onSubscribed)
   useEffect(() => { subscribedRef.current = onSubscribed }, [onSubscribed])
@@ -59,7 +60,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
   function closeModal() {
     if (stage === 'pending' && loading) return
-    setStage('form'); setOrderId(null); setDemo(false); setError(''); setLoading(false); setNetwork(null); setPhone(''); onClose()
+    setStage('form'); setOrderId(null); setDemo(false); setError(''); setLoading(false); setNetwork(null); setPhone(''); setSlow(false); onClose()
   }
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
     const tick = async () => {
       if (cancelled) return
       attempts += 1
+      if (attempts >= 6) setSlow(true)
       const result = await checkSubscriptionOrder(orderId, plan)
       if (cancelled) return
       if (result.ok && result.failed) {
@@ -105,10 +107,34 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
     try {
       const order = await createSubscriptionOrder(plan, msisdn, network || undefined)
       if (!order.orderId) throw new Error('Payment service did not return an order id')
-      setOrderId(order.orderId); setDemo(!!order.demo); setStage('pending')
+      setOrderId(order.orderId); setDemo(!!order.demo); setSlow(false); setStage('pending')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
+  }
+
+  async function handleSubmitForReview() {
+    if (!orderId) return
+    setLoading(true); setError('')
+    try {
+      const result = await checkSubscriptionOrder(orderId, plan, true)
+      if (result.ok && result.failed) {
+        setError(result.error || 'Payment failed or was cancelled. Please try again.')
+        setStage('form')
+        return
+      }
+      if (result.ok && result.pendingApproval) { setStage('awaiting'); return }
+      if (result.ok && result.paid) {
+        const sub: ActiveSubscription = {
+          plan, phone: normalizePhone(phone) || phone, orderId,
+          startedAt: Date.now(),
+          expiresAt: result.expiresAt || Date.now() + selectedPlan.days * 86400000,
+        }
+        saveSubscription(sub); setStage('success'); subscribedRef.current(sub); return
+      }
+      setError(result.error || 'Could not submit payment for approval. Please try again.')
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setLoading(false) }
   }
 
   async function handleCheckApproval() {
@@ -242,7 +268,16 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
             <p className="sub-status-desc">Approve the {formatTZS(selectedPlan.price)} payment prompt on {normalizePhone(phone) || phone} to complete your {selectedPlan.label} subscription.</p>
             {demo && <p className="sub-status-demo">Demo mode: payment will be recorded for admin approval.</p>}
             {orderId && <p className="sub-status-order">Order: {orderId}</p>}
-            <button onClick={() => { setStage('form'); setOrderId(null) }} disabled={loading} className="sub-cancel">Cancel</button>
+            {slow && !demo && (
+              <div className="sub-status-actions" style={{ marginTop: 12 }}>
+                <p className="sub-status-desc">Money already deducted from your phone but the prompt is still pending? Submit it for approval and the admin will confirm it.</p>
+                <button onClick={handleSubmitForReview} disabled={loading} className="sub-pay-btn small">
+                  {loading ? 'Submitting...' : 'I have paid — Submit for approval'}
+                </button>
+              </div>
+            )}
+            {error && <div className="sub-error">{error}</div>}
+            <button onClick={() => { setStage('form'); setOrderId(null); setSlow(false); setError('') }} disabled={loading} className="sub-cancel">Cancel</button>
           </div>
         )}
 

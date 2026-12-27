@@ -287,16 +287,16 @@ export default function AdminPanel({ onLogout }: Props) {
     : null
 
   return (
-    <div className="min-h-screen text-white bg-[radial-gradient(1200px_600px_at_50%_-100px,#0E1524_0%,#070A12_55%,#05070D_100%)]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+    <div className="min-h-screen text-white bg-[radial-gradient(1200px_600px_at_50%_-100px,#0E1524_0%,#070A12_55%,#05070D_100%)]">
       <header className="sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-xl border-b border-[#1A2235]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <a href="/" className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#131A2B] border border-[#1A2235] text-[#8893A5] hover:text-white hover:border-[#FFD400]/40 transition-colors" aria-label="Back to site">
               <ArrowLeft size={18} />
             </a>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFD400] text-[#05070D]"><Tv2 size={18} /></span>
+            <span className="flex h-[38px] w-[38px] items-center justify-center rounded-[12px] bg-[#FFD400] text-[#05070D]"><Tv2 size={21} strokeWidth={2.4} /></span>
             <div className="leading-tight">
-              <h1 className="text-sm font-extrabold tracking-tight text-white">KITONGA <span className="text-[#FFD400]">TV</span></h1>
+              <h1 className="text-[18px] font-extrabold tracking-tight text-white">KITONGA<span className="text-[#FFD400]">TV</span></h1>
               <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#8893A5]">Admin Panel</p>
             </div>
           </div>

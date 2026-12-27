@@ -452,6 +452,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
       })
     }
 
+    const activeUntil = existing && existing.status === 'SUCCESS' && existing.expiresAt > now ? existing.expiresAt : 0
     const previousExpiresAt = existing && existing.status === 'SUCCESS' && existing.expiresAt > now
       ? existing.expiresAt
       : existing?.previousExpiresAt
@@ -462,7 +463,7 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
       orderId,
       amount: Number(order?.amount || planAmount),
       startedAt: now,
-      expiresAt: 0,
+      expiresAt: activeUntil,
       status: 'PENDING_APPROVAL',
       updatedAt: now,
       ...(previousExpiresAt ? { previousExpiresAt } : {}),

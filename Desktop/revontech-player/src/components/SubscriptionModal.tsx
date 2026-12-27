@@ -65,7 +65,15 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
 
   useEffect(() => {
     if (stage !== 'pending' || !orderId) return
-    let cancelled = false; let attempts = 0; let timer = 0
+    let cancelled = false; let attempts = 0; let timer = 0; let autoSubmitted = false
+    const succeed = (expiresAt?: number) => {
+      const sub: ActiveSubscription = {
+        plan, phone: normalizePhone(phone) || phone, orderId,
+        startedAt: Date.now(),
+        expiresAt: expiresAt || Date.now() + selectedPlan.days * 86400000,
+      }
+      saveSubscription(sub); setStage('success'); subscribedRef.current(sub)
+    }
     const tick = async () => {
       if (cancelled) return
       attempts += 1
@@ -78,13 +86,18 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
         return
       }
       if (result.ok && result.pendingApproval) { setStage('awaiting'); return }
-      if (result.ok && result.paid) {
-        const sub: ActiveSubscription = {
-          plan, phone: normalizePhone(phone) || phone, orderId,
-          startedAt: Date.now(),
-          expiresAt: result.expiresAt || Date.now() + selectedPlan.days * 86400000,
+      if (result.ok && result.paid) { succeed(result.expiresAt); return }
+      if (!demo && attempts >= 6 && !autoSubmitted) {
+        autoSubmitted = true
+        const review = await checkSubscriptionOrder(orderId, plan, true)
+        if (cancelled) return
+        if (review.ok && review.failed) {
+          setError(review.error || 'Payment failed or was cancelled. Please try again.')
+          setStage('form')
+          return
         }
-        saveSubscription(sub); setStage('success'); subscribedRef.current(sub); return
+        if (review.ok && review.pendingApproval) { setStage('awaiting'); return }
+        if (review.ok && review.paid) { succeed(review.expiresAt); return }
       }
       if (attempts >= 45) {
         setError('Payment was not confirmed. If you approved it on your phone, wait a moment and try again.')

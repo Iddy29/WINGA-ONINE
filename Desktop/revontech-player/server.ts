@@ -498,11 +498,25 @@ app.post('/api/subscriptions/status', async (req: any, res: any) => {
     }
 
     const existing = await getSubscription(payload.email).catch(() => null)
-    if (existing && existing.orderId === orderId && existing.status === 'SUCCESS' && existing.expiresAt > Date.now()) {
+    if (existing && existing.orderId === orderId && existing.status === 'SUCCESS') {
       return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: existing.expiresAt, subscription: existing })
     }
 
-    return submitPending('Payment received. Waiting for admin approval.')
+    try {
+      const subscription = await activateSubscriptionForEmail(payload.email, {
+        plan: planId,
+        amount: Number(order?.amount || planAmount),
+        days: plan.days,
+        phone: String(order?.phone || ''),
+        orderId,
+      })
+      if (order) {
+        try { await saveOrder(orderId, { ...order, status: 'SUCCESS', paidAt: Date.now(), expiresAt: subscription.expiresAt }) } catch { /* keep order as-is */ }
+      }
+      return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: subscription.expiresAt, subscription })
+    } catch {
+      return submitPending('Payment received. Waiting for admin approval.')
+    }
   }
 
   if (orderId.startsWith('demo_')) {

@@ -248,7 +248,7 @@ export async function saveSubscription(email: string, sub: AccountSubscription):
 
 export async function activateSubscriptionForEmail(
   email: string,
-  options: { plan: string; amount: number; days: number; phone?: string },
+  options: { plan: string; amount: number; days: number; phone?: string; orderId?: string },
 ): Promise<AccountSubscription> {
   const normalized = normalizeEmail(email)
   const user = await getUser(normalized)
@@ -265,7 +265,7 @@ export async function activateSubscriptionForEmail(
     email: normalized,
     plan: options.plan,
     phone: options.phone || existing?.phone || '',
-    orderId: `admin_${now}_${crypto.randomBytes(3).toString('hex')}`,
+    orderId: options.orderId || `admin_${now}_${crypto.randomBytes(3).toString('hex')}`,
     amount: options.amount,
     startedAt: existing?.startedAt || now,
     expiresAt: base + options.days * 86400000,

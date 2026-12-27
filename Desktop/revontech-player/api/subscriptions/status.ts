@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription, saveOrder, getPlans, effectivePrice } from '../_lib/auth.js'
+import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription, saveOrder, getPlans, effectivePrice, activateSubscriptionForEmail } from '../_lib/auth.js'
 
 const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
 const DSN_SUCCESS = ['successful', 'success', 'paid', 'completed']
@@ -94,11 +94,25 @@ export default async function handler(req: any, res: any) {
     }
 
     const existing = await getSubscription(payload.email).catch(() => null)
-    if (existing && existing.orderId === orderId && existing.status === 'SUCCESS' && existing.expiresAt > Date.now()) {
+    if (existing && existing.orderId === orderId && existing.status === 'SUCCESS') {
       return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: existing.expiresAt, subscription: existing })
     }
 
-    return submitPending('Payment received. Waiting for admin approval.')
+    try {
+      const subscription = await activateSubscriptionForEmail(payload.email, {
+        plan: planId,
+        amount: Number(order?.amount || planAmount),
+        days: plan.days,
+        phone: String(order?.phone || ''),
+        orderId,
+      })
+      if (order) {
+        try { await saveOrder(orderId, { ...order, status: 'SUCCESS', paidAt: Date.now(), expiresAt: subscription.expiresAt }) } catch { /* keep order as-is */ }
+      }
+      return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: subscription.expiresAt, subscription })
+    } catch {
+      return submitPending('Payment received. Waiting for admin approval.')
+    }
   }
 
   if (orderId.startsWith('demo_')) {

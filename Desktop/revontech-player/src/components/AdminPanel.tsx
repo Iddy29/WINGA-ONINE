@@ -110,8 +110,14 @@ export default function AdminPanel({ onLogout }: Props) {
     setPricingMsg('')
     setPricingError('')
     try {
-      const updated = await saveAdminPlans(getAdminPass(), pricingPlans)
+      const plansToSave = { ...pricingPlans }
+      if (editingPlan && plansToSave[editingPlan] && planDraft.amount >= 1) {
+        const validOffer = planDraft.offer && planDraft.offer > 0 && planDraft.offer < planDraft.amount ? planDraft.offer : null
+        plansToSave[editingPlan] = { ...plansToSave[editingPlan], amount: planDraft.amount, offer: validOffer }
+      }
+      const updated = await saveAdminPlans(getAdminPass(), plansToSave)
       setPricingPlans(updated)
+      setEditingPlan(null)
       setPricingMsg('Prices and offers saved')
       setTimeout(() => setPricingMsg(''), 3000)
     } catch (e) {
@@ -134,8 +140,9 @@ export default function AdminPanel({ onLogout }: Props) {
 
   function applyEditPlan(key: string) {
     if (!planDraft.amount || planDraft.amount < 1) return
+    const validOffer = planDraft.offer && planDraft.offer > 0 && planDraft.offer < planDraft.amount ? planDraft.offer : null
     updatePricing(key, 'amount', planDraft.amount)
-    updatePricing(key, 'offer', planDraft.offer && planDraft.offer > 0 ? planDraft.offer : null)
+    updatePricing(key, 'offer', validOffer)
     setEditingPlan(null)
   }
 
@@ -912,21 +919,21 @@ export default function AdminPanel({ onLogout }: Props) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-5">
               <div className="bg-[#111A35] border border-[#273456] rounded-[14px] px-5 py-4 flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-medium text-[#A7B1CC]">Registered Accounts</div>
+                  <div className="text-[12px] font-medium text-[#A7B1CC]">Registered Accounts</div>
                   <div className="mt-1 text-[30px] font-bold text-white leading-none">{accountStats.total}</div>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#16213F] text-[#A7B1CC]"><Users size={18} /></span>
               </div>
               <div className="bg-[#111A35] border border-[#273456] rounded-[14px] px-5 py-4 flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-medium text-[#A7B1CC]">Paid Accounts</div>
+                  <div className="text-[12px] font-medium text-[#A7B1CC]">Paid Accounts</div>
                   <div className="mt-1 text-[30px] font-bold text-[#713BFF] leading-none">{accountStats.paid}</div>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#713BFF]/10 text-[#713BFF]"><Tag size={18} /></span>
               </div>
               <div className="bg-[#111A35] border border-[#273456] rounded-[14px] px-5 py-4 flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-medium text-[#A7B1CC]">Active Subscriptions</div>
+                  <div className="text-[12px] font-medium text-[#A7B1CC]">Active Subscriptions</div>
                   <div className="mt-1 text-[30px] font-bold text-[#10D994] leading-none">{accountStats.active}</div>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#10D994]/10 text-[#10D994]"><KeyRound size={18} /></span>
@@ -945,7 +952,7 @@ export default function AdminPanel({ onLogout }: Props) {
                       <button
                         key={filter}
                         onClick={() => setAccountsFilter(filter)}
-                        className={`px-3.5 h-9 rounded-[8px] text-[13px] font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#713BFF] text-white' : 'text-[#A7B1CC] hover:text-white'}`}
+                        className={`px-4 h-11 rounded-[10px] text-[13px] font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#713BFF] text-white' : 'text-[#A7B1CC] hover:text-white'}`}
                       >
                         {filter}
                       </button>
@@ -967,13 +974,13 @@ export default function AdminPanel({ onLogout }: Props) {
               </div>
 
               {accountsError && (
-                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">{accountsError}</div>
+                <div className="bg-[#FF4D65]/10 border border-[#FF4D65]/40 rounded-[10px] p-3 mb-4 text-sm text-[#FF4D65]">{accountsError}</div>
               )}
               {activationMsg && (
-                <div className="bg-green-900/30 border border-green-700/60 rounded-xl p-3 mb-4 text-sm text-green-300">{activationMsg}</div>
+                <div className="bg-[#10D994]/10 border border-[#10D994]/30 rounded-[10px] p-3 mb-4 text-sm text-[#10D994]">{activationMsg}</div>
               )}
               {activationError && (
-                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">{activationError}</div>
+                <div className="bg-[#FF4D65]/10 border border-[#FF4D65]/40 rounded-[10px] p-3 mb-4 text-sm text-[#FF4D65]">{activationError}</div>
               )}
 
               {accountsLoading ? (
@@ -983,9 +990,9 @@ export default function AdminPanel({ onLogout }: Props) {
               ) : (
                 <>
                   <div className="overflow-x-auto rounded-[12px] border border-[#273456]">
-                    <table className="w-full min-w-[1040px] border-collapse text-left">
+                    <table className="w-full min-w-[1120px] border-collapse text-left">
                       <thead>
-                        <tr className="bg-[#16213F] text-[11px] uppercase tracking-wide text-[#75819E]">
+                        <tr className="bg-[#16213F] text-[12px] uppercase tracking-wide text-[#75819E]">
                           <th className="px-4 py-3 font-semibold">Customer</th>
                           <th className="px-4 py-3 font-semibold">Subscription</th>
                           <th className="px-4 py-3 font-semibold">Status</th>
@@ -1014,41 +1021,41 @@ export default function AdminPanel({ onLogout }: Props) {
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#16213F] border border-[#273456] text-[#A7B1CC] shrink-0"><User size={14} /></span>
                                   <div className="min-w-0">
-                                    <p className="text-[13px] font-semibold text-white truncate max-w-[200px]" title={account.email}>{account.email}</p>
-                                    <p className="text-[12px] text-[#A7B1CC] truncate max-w-[200px]">{account.name || '—'}</p>
+                                    <p className="text-[14px] font-semibold text-white truncate max-w-[200px]" title={account.email}>{account.email}</p>
+                                    <p className="text-[13px] text-[#A7B1CC] truncate max-w-[200px]">{account.name || '—'}</p>
                                   </div>
                                 </div>
                               </td>
                               <td className="px-4 py-3.5">
                                 {account.subscription ? (
                                   <div className="space-y-0.5">
-                                    <p className="text-[13px] font-semibold text-white">
+                                    <p className="text-[14px] font-semibold text-white">
                                       {PLAN_LABELS[account.subscription.plan] || account.subscription.plan}
                                       <span className="text-[#A7B1CC] font-normal"> · TZS {account.subscription.amount.toLocaleString()}</span>
                                     </p>
-                                    <p className="text-[12px] text-[#A7B1CC]">{account.subscription.phone || 'No phone'}</p>
-                                    <p className="text-[12px] text-[#A7B1CC]">
+                                    <p className="text-[13px] text-[#A7B1CC]">{account.subscription.phone || 'No phone'}</p>
+                                    <p className="text-[13px] text-[#A7B1CC]">
                                       {isPending
                                         ? 'Awaiting admin approval'
                                         : account.active
                                           ? `Expires ${new Date(account.subscription.expiresAt).toLocaleDateString()}`
                                           : `Expired ${new Date(account.subscription.expiresAt).toLocaleDateString()}`}
                                     </p>
-                                    <p className="text-[11px] font-mono text-[#75819E] truncate max-w-[180px]" title={account.subscription.orderId}>{account.subscription.orderId}</p>
+                                    <p className="text-[13px] font-mono text-[#75819E] truncate max-w-[180px]" title={account.subscription.orderId}>{account.subscription.orderId}</p>
                                   </div>
                                 ) : (
-                                  <span className="text-[12px] text-[#75819E]">No subscription</span>
+                                  <span className="text-[13px] text-[#75819E]">No subscription</span>
                                 )}
                               </td>
                               <td className="px-4 py-3.5">
-                                <span className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${statusBadge.cls}`}>{statusBadge.label}</span>
+                                <span className={`inline-flex items-center text-[12px] font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${statusBadge.cls}`}>{statusBadge.label}</span>
                               </td>
-                              <td className="px-4 py-3.5 text-[12px] text-[#A7B1CC] whitespace-nowrap">{new Date(account.createdAt).toLocaleDateString()}</td>
+                              <td className="px-4 py-3.5 text-[13px] text-[#A7B1CC] whitespace-nowrap">{new Date(account.createdAt).toLocaleDateString()}</td>
                               <td className="px-4 py-3.5">
                                 <select
                                   value={selectedPlan}
                                   onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
-                                  className="h-10 w-[128px] bg-[#182340] border border-[#273456] rounded-[10px] px-2.5 text-[12px] text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
+                                  className="h-11 w-[140px] bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-[13px] text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
                                 >
                                   <option value="day">1 Day</option>
                                   <option value="week">1 Week</option>
@@ -1060,7 +1067,7 @@ export default function AdminPanel({ onLogout }: Props) {
                                   <button
                                     onClick={() => handleActivate(account.email)}
                                     disabled={activatingEmail === account.email}
-                                    className="h-9 px-3 bg-[#10D994] hover:brightness-110 disabled:opacity-60 rounded-[8px] text-[12px] font-semibold text-[#070B18] whitespace-nowrap transition-all"
+                                    className="h-11 px-3.5 bg-[#10D994] hover:brightness-110 disabled:opacity-60 rounded-[10px] text-[13px] font-semibold text-[#070B18] whitespace-nowrap transition-all"
                                   >
                                     {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm Payment' : 'Activate'}
                                   </button>
@@ -1068,7 +1075,7 @@ export default function AdminPanel({ onLogout }: Props) {
                                     <button
                                       onClick={() => handleDeactivate(account.email)}
                                       disabled={activatingEmail === account.email}
-                                      className="h-9 px-3 bg-[#FF4D65]/12 hover:bg-[#FF4D65]/20 border border-[#FF4D65]/30 disabled:opacity-60 text-[#FF4D65] rounded-[8px] text-[12px] font-semibold whitespace-nowrap transition-colors"
+                                      className="h-11 px-3.5 bg-[#FF4D65]/12 hover:bg-[#FF4D65]/20 border border-[#FF4D65]/30 disabled:opacity-60 text-[#FF4D65] rounded-[10px] text-[13px] font-semibold whitespace-nowrap transition-colors"
                                     >
                                       Deactivate
                                     </button>
@@ -1076,7 +1083,7 @@ export default function AdminPanel({ onLogout }: Props) {
                                   <button
                                     onClick={() => handleBan(account.email, !account.banned)}
                                     disabled={banningEmail === account.email}
-                                    className={`h-9 px-3 rounded-[8px] text-[12px] font-semibold whitespace-nowrap transition-colors disabled:opacity-60 border ${
+                                    className={`h-11 px-3.5 rounded-[10px] text-[13px] font-semibold whitespace-nowrap transition-colors disabled:opacity-60 border ${
                                       account.banned
                                         ? 'bg-[#10D994]/12 hover:bg-[#10D994]/20 border-[#10D994]/30 text-[#10D994]'
                                         : 'bg-[#16213F] hover:bg-[#273456] border-[#273456] text-[#A7B1CC] hover:text-[#FF4D65]'
@@ -1098,7 +1105,7 @@ export default function AdminPanel({ onLogout }: Props) {
                       <button
                         onClick={() => setAccountsPage(Math.max(1, accountsSafePage - 1))}
                         disabled={accountsSafePage <= 1}
-                        className="inline-flex items-center gap-1 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] disabled:opacity-40 rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] transition-colors"
+                        className="inline-flex items-center gap-1 h-11 px-4 bg-[#16213F] hover:bg-[#273456] border border-[#273456] disabled:opacity-40 rounded-[10px] text-[13px] font-semibold text-[#A7B1CC] transition-colors"
                       >
                         <ChevronLeft size={15} /> Prev
                       </button>
@@ -1106,7 +1113,7 @@ export default function AdminPanel({ onLogout }: Props) {
                       <button
                         onClick={() => setAccountsPage(Math.min(accountsTotalPages, accountsSafePage + 1))}
                         disabled={accountsSafePage >= accountsTotalPages}
-                        className="inline-flex items-center gap-1 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] disabled:opacity-40 rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] transition-colors"
+                        className="inline-flex items-center gap-1 h-11 px-4 bg-[#16213F] hover:bg-[#273456] border border-[#273456] disabled:opacity-40 rounded-[10px] text-[13px] font-semibold text-[#A7B1CC] transition-colors"
                       >
                         Next <ChevronRight size={15} />
                       </button>
@@ -1118,7 +1125,7 @@ export default function AdminPanel({ onLogout }: Props) {
 
             {showAddAccount && (
               <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4" onClick={() => { if (!addingAccount) setShowAddAccount(false) }}>
-                <div className="w-full max-w-md rounded-2xl border border-[#273456] bg-[#111A35] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-[#273456] bg-[#111A35] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-start justify-between gap-3 mb-5">
                     <div>
                       <h3 className="text-[18px] font-bold text-white">Add Account</h3>
@@ -1193,16 +1200,16 @@ export default function AdminPanel({ onLogout }: Props) {
                 <p className="text-xs text-[#A7B1CC] mt-0.5">Customers pay the offer price when set; the standard price is shown struck through.</p>
               </div>
 
-              {pricingError && <div className="bg-red-900/40 border border-red-700 rounded-[10px] p-3 mb-4 text-sm text-[#FF4D65]">{pricingError}</div>}
-              {pricingMsg && <div className="bg-green-900/30 border border-green-700/60 rounded-[10px] p-3 mb-4 text-sm text-green-300">{pricingMsg}</div>}
+              {pricingError && <div className="bg-[#FF4D65]/10 border border-[#FF4D65]/40 rounded-[10px] p-3 mb-4 text-sm text-[#FF4D65]">{pricingError}</div>}
+              {pricingMsg && <div className="bg-[#10D994]/10 border border-[#10D994]/30 rounded-[10px] p-3 mb-4 text-sm text-[#10D994]">{pricingMsg}</div>}
 
               {pricingLoading ? (
                 <div className="text-center py-10 text-[#A7B1CC] text-sm">Loading pricing...</div>
               ) : (
                 <div className="overflow-x-auto rounded-[12px] border border-[#273456]">
-                  <table className="w-full min-w-[900px] border-collapse text-left">
+                  <table className="w-full min-w-[980px] border-collapse text-left">
                     <thead>
-                      <tr className="bg-[#16213F] text-[11px] uppercase tracking-wide text-[#75819E]">
+                      <tr className="bg-[#16213F] text-[12px] uppercase tracking-wide text-[#75819E]">
                         <th className="px-4 py-3 font-semibold">Plan</th>
                         <th className="px-4 py-3 font-semibold">Duration</th>
                         <th className="px-4 py-3 font-semibold">Standard Price (TZS)</th>
@@ -1217,16 +1224,16 @@ export default function AdminPanel({ onLogout }: Props) {
                         const p = pricingPlans[key]
                         if (!p) return null
                         const isEditing = editingPlan === key
-                        const draftOffer = planDraft.offer && planDraft.offer > 0 ? planDraft.offer : null
                         const standard = isEditing ? planDraft.amount : p.amount
-                        const offer = isEditing ? draftOffer : (p.offer && p.offer > 0 ? p.offer : null)
+                        const rawOffer = isEditing ? planDraft.offer : p.offer
+                        const offer = rawOffer && rawOffer > 0 && rawOffer < standard ? rawOffer : null
                         const effective = offer ?? standard
                         return (
                           <tr key={key} className="border-t border-[#273456] hover:bg-[#16213F]/50 transition-colors">
                             <td className="px-4 py-3.5">
-                              <span className="text-[13px] font-semibold text-white">{p.label}</span>
+                              <span className="text-[14px] font-semibold text-white">{p.label}</span>
                             </td>
-                            <td className="px-4 py-3.5 text-[13px] text-[#A7B1CC] whitespace-nowrap">{p.days} day{p.days === 1 ? '' : 's'}</td>
+                            <td className="px-4 py-3.5 text-[14px] text-[#A7B1CC] whitespace-nowrap">{p.days} day{p.days === 1 ? '' : 's'}</td>
                             <td className="px-4 py-3.5">
                               {isEditing ? (
                                 <input
@@ -1234,10 +1241,10 @@ export default function AdminPanel({ onLogout }: Props) {
                                   min={1}
                                   value={planDraft.amount}
                                   onChange={(e) => setPlanDraft((prev) => ({ ...prev, amount: Number(e.target.value) }))}
-                                  className="h-11 w-28 bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-sm text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
+                                  className="h-11 w-32 bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-sm text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
                                 />
                               ) : (
-                                <span className={`text-[13px] ${offer ? 'text-[#75819E] line-through' : 'text-[#F8FAFF] font-medium'}`}>{p.amount.toLocaleString()}</span>
+                                <span className={`text-[14px] ${offer ? 'text-[#75819E] line-through' : 'text-[#F8FAFF] font-medium'}`}>{p.amount.toLocaleString()}</span>
                               )}
                             </td>
                             <td className="px-4 py-3.5">
@@ -1248,16 +1255,16 @@ export default function AdminPanel({ onLogout }: Props) {
                                   value={planDraft.offer ?? ''}
                                   placeholder="No offer"
                                   onChange={(e) => setPlanDraft((prev) => ({ ...prev, offer: e.target.value === '' ? null : Number(e.target.value) }))}
-                                  className="h-11 w-28 bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                                  className="h-11 w-32 bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
                                 />
                               ) : (
-                                <span className="text-[13px] text-[#A7B1CC]">{offer ? offer.toLocaleString() : '—'}</span>
+                                <span className="text-[14px] text-[#A7B1CC]">{offer ? offer.toLocaleString() : '—'}</span>
                               )}
                             </td>
                             <td className="px-4 py-3.5 whitespace-nowrap">
                               {offer ? (
                                 <span className="inline-flex items-center gap-2">
-                                  <span className="text-[12px] text-[#75819E] line-through">{standard.toLocaleString()}</span>
+                                  <span className="text-[13px] text-[#75819E] line-through">{standard.toLocaleString()}</span>
                                   <span className="text-[14px] font-bold text-[#10D994]">{effective.toLocaleString()}</span>
                                 </span>
                               ) : (
@@ -1265,7 +1272,7 @@ export default function AdminPanel({ onLogout }: Props) {
                               )}
                             </td>
                             <td className="px-4 py-3.5">
-                              <span className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${offer ? 'bg-[#10D994]/15 text-[#10D994] border-[#10D994]/30' : 'bg-[#16213F] text-[#A7B1CC] border-[#273456]'}`}>
+                              <span className={`inline-flex items-center text-[12px] font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${offer ? 'bg-[#10D994]/15 text-[#10D994] border-[#10D994]/30' : 'bg-[#16213F] text-[#A7B1CC] border-[#273456]'}`}>
                                 {offer ? 'Offer Active' : 'Standard'}
                               </span>
                             </td>
@@ -1276,13 +1283,13 @@ export default function AdminPanel({ onLogout }: Props) {
                                     <button
                                       onClick={() => applyEditPlan(key)}
                                       disabled={!planDraft.amount || planDraft.amount < 1}
-                                      className="inline-flex items-center gap-1.5 h-9 px-3 bg-[#10D994] hover:brightness-110 disabled:opacity-50 rounded-[8px] text-[12px] font-semibold text-[#070B18] transition-all"
+                                      className="inline-flex items-center gap-1.5 h-11 px-3.5 bg-[#10D994] hover:brightness-110 disabled:opacity-50 rounded-[10px] text-[13px] font-semibold text-[#070B18] transition-all"
                                     >
                                       <Check size={14} /> Apply
                                     </button>
                                     <button
                                       onClick={() => setEditingPlan(null)}
-                                      className="inline-flex items-center gap-1.5 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] hover:text-white transition-colors"
+                                      className="inline-flex items-center gap-1.5 h-11 px-3.5 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[10px] text-[13px] font-semibold text-[#A7B1CC] hover:text-white transition-colors"
                                     >
                                       <X size={14} /> Cancel
                                     </button>
@@ -1290,7 +1297,7 @@ export default function AdminPanel({ onLogout }: Props) {
                                 ) : (
                                   <button
                                     onClick={() => startEditPlan(key)}
-                                    className="inline-flex items-center gap-1.5 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] hover:text-white transition-colors"
+                                    className="inline-flex items-center gap-1.5 h-11 px-3.5 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[10px] text-[13px] font-semibold text-[#A7B1CC] hover:text-white transition-colors"
                                   >
                                     <Pencil size={14} /> Edit
                                   </button>
@@ -1335,26 +1342,26 @@ export default function AdminPanel({ onLogout }: Props) {
                   {(['day', 'week', 'month'] as const).map((key) => {
                     const p = pricingPlans[key]
                     if (!p) return null
-                    const offer = p.offer && p.offer > 0 ? p.offer : null
+                    const offer = p.offer && p.offer > 0 && p.offer < p.amount ? p.offer : null
                     const effective = offer ?? p.amount
                     return (
                       <div key={key} className={`rounded-[14px] border p-5 ${offer ? 'border-[#713BFF] bg-[#713BFF]/5' : 'border-[#273456] bg-[#111A35]'}`}>
                         <div className="flex items-center justify-between gap-2 mb-3">
                           <span className="text-[15px] font-semibold text-white">{p.label}</span>
                           {offer ? (
-                            <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-md bg-[#10D994]/15 text-[#10D994]">Offer</span>
+                            <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-1 rounded-md bg-[#10D994]/15 text-[#10D994]">Offer</span>
                           ) : (
-                            <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-1 rounded-md bg-[#16213F] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'}</span>
+                            <span className="text-[11px] font-semibold uppercase tracking-wide px-2 py-1 rounded-md bg-[#16213F] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'}</span>
                           )}
                         </div>
                         <div className="flex items-end gap-2">
                           <span className="text-[30px] font-bold text-white leading-none">{effective.toLocaleString()}</span>
-                          <span className="text-[12px] text-[#A7B1CC] mb-0.5">TZS</span>
+                          <span className="text-[13px] text-[#A7B1CC] mb-0.5">TZS</span>
                         </div>
                         {offer && (
-                          <p className="mt-2 text-[12px] text-[#75819E]">Was <span className="line-through">{p.amount.toLocaleString()} TZS</span> — save {(p.amount - offer).toLocaleString()} TZS</p>
+                          <p className="mt-2 text-[13px] text-[#75819E]">Was <span className="line-through">{p.amount.toLocaleString()} TZS</span> — save {(p.amount - offer).toLocaleString()} TZS</p>
                         )}
-                        <p className="mt-3 text-[12px] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'} access to all channels</p>
+                        <p className="mt-3 text-[13px] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'} access to all channels</p>
                       </div>
                     )
                   })}

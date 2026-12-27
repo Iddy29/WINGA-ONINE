@@ -738,7 +738,7 @@ button { cursor: pointer; border: 0; background: none; }
 .admin-bell:hover { color: #fff; }
 .admin-bell-dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #FF4D65; border-radius: 50%; border: 2px solid #090F22; }
 .admin-avatar { width: 42px; height: 42px; border-radius: 50%; background: #111A35; border: 1px solid #273456; display: grid; place-items: center; color: #A7B1CC; }
-.admin-content { padding: 30px; max-width: 1600px; width: 100%; }
+.admin-content { padding: 28px; max-width: 1600px; width: 100%; }
 
 @media (max-width: 1024px) {
   .admin-sidebar { transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.4); }

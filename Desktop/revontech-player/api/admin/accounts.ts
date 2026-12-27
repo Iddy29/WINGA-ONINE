@@ -37,7 +37,15 @@ export default async function handler(req: any, res: any) {
       paid: accounts.filter((a) => !!a.subscription).length,
       active: accounts.filter((a) => a.active).length,
     })
-  } catch {
-    return res.status(500).json({ ok: false, error: 'Could not load accounts' })
+  } catch (e: any) {
+    const message = String(e?.message || e || '')
+    const storageUnavailable = /blocked|suspended|quota|forbidden/i.test(message) || /vercel blob/i.test(message)
+    return res.status(storageUnavailable ? 503 : 500).json({
+      ok: false,
+      storageUnavailable,
+      error: storageUnavailable
+        ? 'Storage is temporarily unavailable: the Vercel Blob store reached its Hobby limit and is suspended. Start the Pro trial or upgrade in Vercel to restore all account data.'
+        : 'Could not load accounts',
+    })
   }
 }

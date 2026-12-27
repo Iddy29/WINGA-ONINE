@@ -10,7 +10,10 @@ export async function login(username: string, password: string): Promise<boolean
       headers: { 'X-Admin-Pass': password },
       cache: 'no-store',
     })
-    return res.ok
+    if (res.ok) return true
+    if (res.status === 401) return false
+    const data = await res.json().catch(() => null)
+    return res.status === 503 && !!data?.storageUnavailable
   } catch {
     return false
   }

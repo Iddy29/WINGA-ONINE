@@ -432,6 +432,9 @@ export default function AdminPanel({ onLogout }: Props) {
         </header>
 
         <main className="admin-content">
+          {accountsError && activeTab !== 'accounts' && (
+            <div className="bg-[#FF4D65]/10 border border-[#FF4D65]/40 rounded-[10px] p-3 mb-5 text-sm text-[#FF4D65]">{accountsError}</div>
+          )}
           {activeTab === 'dashboard' && (
             <>
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-5 mb-6">

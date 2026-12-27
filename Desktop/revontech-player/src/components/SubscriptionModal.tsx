@@ -25,10 +25,10 @@ type Stage = 'form' | 'pending' | 'awaiting' | 'success'
 type NetworkId = 'mpesa' | 'airtel' | 'tigo' | 'halotel'
 
 const NETWORKS: { id: NetworkId; label: string; color: string; logo: string }[] = [
-  { id: 'mpesa', label: 'M-Pesa', color: '#22C55E', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Vodacom_M-Pesa_Logo.svg/120px-Vodacom_M-Pesa_Logo.svg.png' },
-  { id: 'airtel', label: 'Airtel Money', color: '#EF4444', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Airtel_logo.svg/100px-Airtel_logo.svg.png' },
-  { id: 'tigo', label: 'Tigo Pesa', color: '#0066CC', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Tigo_logo.svg/100px-Tigo_logo.svg.png' },
-  { id: 'halotel', label: 'Halotel', color: '#FF6600', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Halotel_logo.svg/100px-Halotel_logo.svg.png' },
+  { id: 'mpesa', label: 'M-Pesa', color: '#22C55E', logo: '/payment-logos/mpesa.svg' },
+  { id: 'airtel', label: 'Airtel Money', color: '#EF4444', logo: '/payment-logos/airtel.svg' },
+  { id: 'tigo', label: 'Tigo Pesa', color: '#0066CC', logo: '/payment-logos/mixx.svg' },
+  { id: 'halotel', label: 'Halotel', color: '#FF6600', logo: '/payment-logos/halotel.png' },
 ]
 
 export default function SubscriptionModal({ open, onClose, onSubscribed, channelName }: Props) {

@@ -28,6 +28,8 @@ export interface AccountSubscription {
   status: string
   updatedAt: number
   previousExpiresAt?: number
+  manual?: boolean
+  note?: string
 }
 
 export interface PublicUser {
@@ -260,7 +262,7 @@ export async function saveSubscription(email: string, sub: AccountSubscription):
 
 export async function activateSubscriptionForEmail(
   email: string,
-  options: { plan: string; amount: number; days: number; phone?: string; orderId?: string },
+  options: { plan: string; amount: number; days: number; phone?: string; orderId?: string; manual?: boolean; note?: string },
 ): Promise<AccountSubscription> {
   const normalized = normalizeEmail(email)
   const user = await getUser(normalized)
@@ -283,6 +285,8 @@ export async function activateSubscriptionForEmail(
     expiresAt: base + options.days * 86400000,
     status: 'SUCCESS',
     updatedAt: now,
+    ...(options.manual ? { manual: true } : {}),
+    ...(options.note ? { note: options.note } : {}),
   }
   await saveSubscription(normalized, subscription)
   return subscription

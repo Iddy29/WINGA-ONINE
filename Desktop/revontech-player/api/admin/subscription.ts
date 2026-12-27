@@ -31,6 +31,8 @@ export default async function handler(req: any, res: any) {
       amount: effectivePrice(plan),
       days: plan.days,
       phone: cleanText(body.phone || '', 20),
+      manual: true,
+      note: cleanText(body.note || '', 200),
     })
     try { await clearPendingOrder(email) } catch { /* ignore */ }
     return res.json({ ok: true, subscription })

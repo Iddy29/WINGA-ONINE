@@ -38,7 +38,7 @@ export default function AdminPanel({ onLogout }: Props) {
   const [accounts, setAccounts] = useState<AdminAccount[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState('')
-  const [accountsFilter, setAccountsFilter] = useState<'all' | 'paid' | 'active'>('all')
+  const [accountsFilter, setAccountsFilter] = useState<'all' | 'paid' | 'active' | 'pending'>('all')
   const [accountsSearch, setAccountsSearch] = useState('')
   const [accountsPage, setAccountsPage] = useState(1)
   const [showAddAccount, setShowAddAccount] = useState(false)
@@ -47,10 +47,14 @@ export default function AdminPanel({ onLogout }: Props) {
   const [addAccountError, setAddAccountError] = useState('')
   const ACCOUNTS_PAGE_SIZE = 8
   const [accountStats, setAccountStats] = useState({ total: 0, paid: 0, active: 0 })
-  const [activationPlans, setActivationPlans] = useState<Record<string, 'day' | 'week' | 'month'>>({})
   const [activatingEmail, setActivatingEmail] = useState('')
   const [activationMsg, setActivationMsg] = useState('')
   const [activationError, setActivationError] = useState('')
+  const [manualAccount, setManualAccount] = useState<AdminAccount | null>(null)
+  const [manualPlan, setManualPlan] = useState<'day' | 'week' | 'month'>('week')
+  const [manualPhone, setManualPhone] = useState('')
+  const [manualNote, setManualNote] = useState('')
+  const [manualError, setManualError] = useState('')
   const [banningEmail, setBanningEmail] = useState('')
   const [apiKey, setApiKeyState] = useState(getClverKey())
   const [apiCatalog, setApiCatalog] = useState<ClverCatalog | null>(null)
@@ -169,21 +173,43 @@ export default function AdminPanel({ onLogout }: Props) {
     }
   }
 
-  async function handleActivate(email: string) {
-    const account = accounts.find((a) => a.email === email)
-    const subPlan = account?.subscription?.plan
+  async function openManualVerify(account: AdminAccount) {
+    const subPlan = account.subscription?.plan
     const defaultPlan = subPlan === 'day' || subPlan === 'week' || subPlan === 'month' ? subPlan : 'week'
-    const plan = activationPlans[email] || defaultPlan
-    if (!confirm(`Activate ${PLAN_LABELS[plan]} subscription for ${email}?`)) return
-    setActivatingEmail(email)
+    setManualPlan(defaultPlan)
+    setManualPhone(account.subscription?.phone || '')
+    setManualNote('')
+    setManualError('')
+    setActivationMsg('')
+    setActivationError('')
+    setManualAccount(account)
+    try {
+      setPricingPlans(await fetchAdminPlans(getAdminPass()))
+    } catch {
+      // pricing is optional in the manual verification dialog
+    }
+  }
+
+  async function handleManualVerify(e: FormEvent) {
+    e.preventDefault()
+    if (!manualAccount) return
+    const account = manualAccount
+    const plan = manualPlan
+    const subStatus = account.subscription?.status || ''
+    const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
+    const verb = isPending ? 'Manually verify payment and activate' : account.subscription ? 'Manually add or extend' : 'Manually activate'
+    if (!confirm(`${verb} ${PLAN_LABELS[plan]} for ${account.email}?`)) return
+    setActivatingEmail(account.email)
+    setManualError('')
     setActivationMsg('')
     setActivationError('')
     try {
-      await adminActivateSubscription(getAdminPass(), email, plan)
-      setActivationMsg(`Activated ${PLAN_LABELS[plan]} for ${email}`)
+      await adminActivateSubscription(getAdminPass(), account.email, plan, manualPhone.trim(), manualNote.trim())
+      setActivationMsg(`${isPending ? 'Verified payment and activated' : 'Manually activated'} ${PLAN_LABELS[plan]} for ${account.email}`)
+      setManualAccount(null)
       await loadAccounts()
-    } catch (e) {
-      setActivationError(e instanceof Error ? e.message : String(e))
+    } catch (err) {
+      setManualError(err instanceof Error ? err.message : String(err))
     } finally {
       setActivatingEmail('')
     }
@@ -337,6 +363,10 @@ export default function AdminPanel({ onLogout }: Props) {
     if (!matchesSearch) return false
     if (accountsFilter === 'paid') return !!account.subscription
     if (accountsFilter === 'active') return account.active
+    if (accountsFilter === 'pending') {
+      const status = account.subscription?.status || ''
+      return status === 'PENDING_APPROVAL' || status === 'PENDING'
+    }
     return true
   })
   const accountsTotalPages = Math.max(1, Math.ceil(filteredAccounts.length / ACCOUNTS_PAGE_SIZE))
@@ -360,7 +390,7 @@ export default function AdminPanel({ onLogout }: Props) {
             { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
             { id: 'channels', label: 'Channel Manager', icon: Tv2 },
             { id: 'api', label: 'API Channels', icon: Globe },
-            { id: 'accounts', label: 'Paid Accounts', icon: Users },
+            { id: 'accounts', label: 'Users & Packages', icon: Users },
             { id: 'pricing', label: 'Pricing & Offers', icon: Tag },
             { id: 'settings', label: 'Settings', icon: Settings },
             { id: 'reports', label: 'Reports', icon: BarChart3 },
@@ -384,7 +414,7 @@ export default function AdminPanel({ onLogout }: Props) {
         <header className="admin-topbar">
           <button className="admin-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle navigation"><Menu size={24} /></button>
           <h1 className="admin-page-title">
-            {({ dashboard: 'Dashboard', channels: 'Channel Manager', api: 'API Channels', accounts: 'Paid Accounts', pricing: 'Pricing & Offers', settings: 'Settings', reports: 'Reports' } as Record<string, string>)[activeTab]}
+            {({ dashboard: 'Dashboard', channels: 'Channel Manager', api: 'API Channels', accounts: 'Users & Packages', pricing: 'Pricing & Offers', settings: 'Settings', reports: 'Reports' } as Record<string, string>)[activeTab]}
           </h1>
           <div className="admin-topbar-actions">
             <button className="admin-bell" aria-label="Notifications"><Bell size={22} /><span className="admin-bell-dot" /></button>
@@ -812,8 +842,8 @@ export default function AdminPanel({ onLogout }: Props) {
           <>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
               <div>
-                <h2 className="text-[26px] font-bold text-white leading-tight">Paid Accounts</h2>
-                <p className="text-[13px] text-[#A7B1CC] mt-1">Manage registered customers, their subscriptions and account access.</p>
+                <h2 className="text-[26px] font-bold text-white leading-tight">Users &amp; Packages</h2>
+                <p className="text-[13px] text-[#A7B1CC] mt-1">View every registered user, their package status and account access. Payments verify automatically first; manual verification and adding packages is the admin-only second option.</p>
               </div>
               <button
                 onClick={() => { setAddAccountError(''); setShowAddAccount(true) }}
@@ -851,11 +881,11 @@ export default function AdminPanel({ onLogout }: Props) {
               <div className="flex flex-col xl:flex-row xl:items-center gap-3 mb-4">
                 <div className="flex-1 min-w-0">
                   <h3 className="text-[17px] font-semibold text-white">Accounts &amp; Subscriptions</h3>
-                  <p className="text-xs text-[#A7B1CC] mt-0.5">Every registered user and their payment plan. The admin account is not listed.</p>
+                  <p className="text-xs text-[#A7B1CC] mt-0.5">Every registered user and their payment plan. Online payments are verified automatically; use manual verification only when a customer paid but was not auto-confirmed or when the admin adds a package. The admin account is not listed.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex gap-1 rounded-[10px] bg-[#070B18] p-1">
-                    {(['all', 'paid', 'active'] as const).map((filter) => (
+                    {(['all', 'paid', 'active', 'pending'] as const).map((filter) => (
                       <button
                         key={filter}
                         onClick={() => setAccountsFilter(filter)}
@@ -904,15 +934,11 @@ export default function AdminPanel({ onLogout }: Props) {
                           <th className="px-4 py-3 font-semibold">Subscription</th>
                           <th className="px-4 py-3 font-semibold">Status</th>
                           <th className="px-4 py-3 font-semibold">Joined</th>
-                          <th className="px-4 py-3 font-semibold">Pricing Plan</th>
                           <th className="px-4 py-3 font-semibold text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {pagedAccounts.map((account) => {
-                          const subPlan = account.subscription?.plan
-                          const defaultPlan = subPlan === 'day' || subPlan === 'week' || subPlan === 'month' ? subPlan : 'week'
-                          const selectedPlan = activationPlans[account.email] || defaultPlan
                           const subStatus = account.subscription?.status || ''
                           const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
                           const statusBadge = account.banned
@@ -951,6 +977,11 @@ export default function AdminPanel({ onLogout }: Props) {
                                           : `Expired ${new Date(account.subscription.expiresAt).toLocaleDateString()}`}
                                     </p>
                                     <p className="text-[13px] font-mono text-[#75819E] truncate max-w-[180px]" title={account.subscription.orderId}>{account.subscription.orderId}</p>
+                                    {account.subscription.manual && (
+                                      <p className="text-[12px] text-[#FFAA35] max-w-[220px] truncate" title={account.subscription.note || 'Verified manually by admin'}>
+                                        Manual verification{account.subscription.note ? `: ${account.subscription.note}` : ''}
+                                      </p>
+                                    )}
                                   </div>
                                 ) : (
                                   <span className="text-[13px] text-[#75819E]">No subscription</span>
@@ -961,24 +992,14 @@ export default function AdminPanel({ onLogout }: Props) {
                               </td>
                               <td className="px-4 py-3.5 text-[13px] text-[#A7B1CC] whitespace-nowrap">{new Date(account.createdAt).toLocaleDateString()}</td>
                               <td className="px-4 py-3.5">
-                                <select
-                                  value={selectedPlan}
-                                  onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
-                                  className="h-11 w-[140px] bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-[13px] text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
-                                >
-                                  <option value="day">1 Day</option>
-                                  <option value="week">1 Week</option>
-                                  <option value="month">1 Month</option>
-                                </select>
-                              </td>
-                              <td className="px-4 py-3.5">
                                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                                   <button
-                                    onClick={() => handleActivate(account.email)}
+                                    onClick={() => openManualVerify(account)}
                                     disabled={activatingEmail === account.email}
+                                    title="Admin manual verification / add package (secondary option)"
                                     className="h-11 px-3.5 bg-[#10D994] hover:brightness-110 disabled:opacity-60 rounded-[10px] text-[13px] font-semibold text-[#070B18] whitespace-nowrap transition-all"
                                   >
-                                    {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm Payment' : 'Activate'}
+                                    {activatingEmail === account.email ? 'Working...' : isPending ? 'Verify Payment' : account.subscription ? 'Add / Extend Package' : 'Add Package'}
                                   </button>
                                   {account.subscription && (
                                     <button
@@ -1090,6 +1111,99 @@ export default function AdminPanel({ onLogout }: Props) {
                       </button>
                     </div>
                   </form>
+                </div>
+              </div>
+            )}
+
+            {manualAccount && (
+              <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4" onClick={() => { if (!activatingEmail) setManualAccount(null) }}>
+                <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#273456] bg-[#111A35] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                  {(() => {
+                    const sub = manualAccount.subscription
+                    const pending = sub?.status === 'PENDING_APPROVAL' || sub?.status === 'PENDING'
+                    return (
+                      <>
+                        <div className="flex items-start justify-between gap-3 mb-5">
+                          <div>
+                            <h3 className="text-[18px] font-bold text-white">{pending ? 'Verify Pending Payment' : 'Add Package (Admin Manual)'}</h3>
+                            <p className="text-xs text-[#A7B1CC] mt-1">
+                              {pending
+                                ? 'Secondary option: confirm this payment only after checking the details below. Automatic verification is always tried first.'
+                                : 'Secondary option: manually verify and add or extend a package for this registered user.'}
+                            </p>
+                          </div>
+                          <button onClick={() => setManualAccount(null)} disabled={!!activatingEmail} className="text-[#A7B1CC] hover:text-white p-1" aria-label="Close"><X size={20} /></button>
+                        </div>
+
+                        <div className="rounded-[12px] border border-[#273456] bg-[#0B1227] p-4 mb-5 space-y-1.5 text-[13px]">
+                          <p className="text-white font-semibold break-all">{manualAccount.email}</p>
+                          <p className="text-[#A7B1CC]">{manualAccount.name || 'No name'} &middot; Joined {new Date(manualAccount.createdAt).toLocaleDateString()}</p>
+                          {sub ? (
+                            <>
+                              <p className="text-[#A7B1CC]">Current package: <span className="text-white font-semibold">{PLAN_LABELS[sub.plan] || sub.plan}</span> &middot; TZS {sub.amount.toLocaleString()}</p>
+                              <p className="text-[#A7B1CC]">Status: <span className="text-white font-semibold">{sub.status}</span> &middot; {manualAccount.active ? `Expires ${new Date(sub.expiresAt).toLocaleString()}` : `Ended ${new Date(sub.expiresAt).toLocaleString()}`}</p>
+                              <p className="text-[#A7B1CC] break-all">Order: <span className="font-mono text-[#F8FAFF]">{sub.orderId}</span></p>
+                              {sub.phone && <p className="text-[#A7B1CC]">Phone: <span className="text-[#F8FAFF]">{sub.phone}</span></p>}
+                              {sub.manual && <p className="text-[#FFAA35]">Already manually verified by admin{sub.note ? `: ${sub.note}` : ''}</p>}
+                            </>
+                          ) : (
+                            <p className="text-[#A7B1CC]">No package/subscription yet for this user.</p>
+                          )}
+                        </div>
+
+                        <form onSubmit={handleManualVerify} className="space-y-4">
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-semibold text-[#A7B1CC]">Package to {pending ? 'verify' : 'add'}</label>
+                            <select
+                              value={manualPlan}
+                              onChange={(e) => setManualPlan(e.target.value as 'day' | 'week' | 'month')}
+                              className="w-full h-11 bg-[#182340] border border-[#273456] rounded-[10px] px-3.5 text-sm text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
+                            >
+                              {(['day', 'week', 'month'] as const).map((key) => {
+                                const p = pricingPlans[key]
+                                const price = p ? (p.offer && p.offer > 0 && p.offer < p.amount ? p.offer : p.amount) : null
+                                return <option key={key} value={key}>{PLAN_LABELS[key]}{price != null ? ` — TZS ${price.toLocaleString()}` : ''}</option>
+                              })}
+                            </select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-semibold text-[#A7B1CC]">Phone (optional)</label>
+                            <input
+                              type="text"
+                              value={manualPhone}
+                              onChange={(e) => setManualPhone(e.target.value)}
+                              placeholder="Payment phone number"
+                              className="w-full h-11 bg-[#182340] border border-[#273456] rounded-[10px] px-3.5 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-semibold text-[#A7B1CC]">Verification note (optional)</label>
+                            <input
+                              type="text"
+                              value={manualNote}
+                              onChange={(e) => setManualNote(e.target.value)}
+                              maxLength={200}
+                              placeholder="e.g. Confirmed HaloPesa SMS / cash payment"
+                              className="w-full h-11 bg-[#182340] border border-[#273456] rounded-[10px] px-3.5 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                            />
+                          </div>
+                          {manualError && (
+                            <div className="bg-[#FF4D65]/10 border border-[#FF4D65]/40 rounded-[10px] p-3 text-xs text-[#FF4D65]">{manualError}</div>
+                          )}
+                          <div className="flex items-center justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setManualAccount(null)} disabled={!!activatingEmail}
+                              className="h-11 px-4 rounded-[10px] bg-[#16213F] hover:bg-[#273456] text-sm font-semibold text-[#A7B1CC] transition-colors">
+                              Cancel
+                            </button>
+                            <button type="submit" disabled={!!activatingEmail}
+                              className="h-11 px-5 rounded-[10px] bg-[#10D994] hover:brightness-110 disabled:opacity-60 text-sm font-semibold text-[#070B18] transition-all">
+                              {activatingEmail ? 'Working...' : pending ? 'Verify & Activate' : 'Verify & Add Package'}
+                            </button>
+                          </div>
+                        </form>
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
             )}

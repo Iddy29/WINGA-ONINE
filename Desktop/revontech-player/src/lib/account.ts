@@ -18,6 +18,8 @@ export interface AccountSubscription {
   status: string
   updatedAt: number
   previousExpiresAt?: number
+  manual?: boolean
+  note?: string
 }
 
 export interface AccountState {
@@ -112,11 +114,12 @@ export async function adminActivateSubscription(
   email: string,
   plan: 'day' | 'week' | 'month',
   phone = '',
+  note = '',
 ): Promise<AccountSubscription> {
   const res = await fetch('/api/admin/subscription', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': adminPass },
-    body: JSON.stringify({ action: 'activate', email, plan, phone }),
+    body: JSON.stringify({ action: 'activate', email, plan, phone, note }),
   })
   const data = await readJson(res)
   if (!res.ok || !data.ok) throw new Error(data.error || `Could not activate subscription (HTTP ${res.status})`)

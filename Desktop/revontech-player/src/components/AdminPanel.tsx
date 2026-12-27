@@ -287,7 +287,7 @@ export default function AdminPanel({ onLogout }: Props) {
     : null
 
   return (
-    <div className="min-h-screen text-white bg-[radial-gradient(1200px_600px_at_50%_-100px,#0E1524_0%,#070A12_55%,#05070D_100%)]">
+    <div className="min-h-screen text-white bg-[radial-gradient(1200px_600px_at_50%_-100px,#0E1524_0%,#070A12_55%,#05070D_100%)]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
       <header className="sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-xl border-b border-[#1A2235]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -312,37 +312,6 @@ export default function AdminPanel({ onLogout }: Props) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#3B82F6] bg-[#0D1220] p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Channels</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#FFD400]"><Tv2 size={15} /></span>
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-white">{channels.length}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#8B5CF6] bg-[#0D1220] p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Accounts</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#8893A5]"><Users size={15} /></span>
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-white">{accountStats.total}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#FFD400] bg-[#0D1220] p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Paid accounts</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#FFD400]"><Tag size={15} /></span>
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-[#FFD400]">{accountStats.paid}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#22C55E] bg-[#0D1220] p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Active subs</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#22C55E]"><KeyRound size={15} /></span>
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-[#22C55E]">{accountStats.active}</p>
-          </div>
-        </div>
-
         <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#1A2235] border-l-4 border-l-[#FFD400] bg-[#0D1220] p-3">
           <span className="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[#8893A5]"><Radio size={14} /> Channel source</span>
           <div className="flex gap-1 rounded-xl bg-[#05070D] p-1">
@@ -765,17 +734,26 @@ export default function AdminPanel({ onLogout }: Props) {
         {activeTab === 'accounts' && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-5">
-                <div className="text-xs text-[#8893A5] mb-1">Registered accounts</div>
-                <div className="text-2xl font-black">{accountStats.total}</div>
+              <div className="bg-[#0D1220] border border-[#1A2235] rounded-xl px-5 py-4 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-medium text-[#8893A5]">Registered Accounts</div>
+                  <div className="mt-1 text-3xl font-bold text-white leading-none">{accountStats.total}</div>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#131A2B] text-[#8893A5]"><Users size={18} /></span>
               </div>
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-5">
-                <div className="text-xs text-[#8893A5] mb-1">Paid accounts</div>
-                <div className="text-2xl font-black text-[#FFD400]">{accountStats.paid}</div>
+              <div className="bg-[#0D1220] border border-[#1A2235] rounded-xl px-5 py-4 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-medium text-[#8893A5]">Paid Accounts</div>
+                  <div className="mt-1 text-3xl font-bold text-[#FFD400] leading-none">{accountStats.paid}</div>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#FFD400]/10 text-[#FFD400]"><Tag size={18} /></span>
               </div>
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-5">
-                <div className="text-xs text-[#8893A5] mb-1">Active subscriptions</div>
-                <div className="text-2xl font-black text-[#22C55E]">{accountStats.active}</div>
+              <div className="bg-[#0D1220] border border-[#1A2235] rounded-xl px-5 py-4 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-medium text-[#8893A5]">Active Subscriptions</div>
+                  <div className="mt-1 text-3xl font-bold text-[#22C55E] leading-none">{accountStats.active}</div>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#22C55E]/10 text-[#22C55E]"><KeyRound size={18} /></span>
               </div>
             </div>
 
@@ -816,82 +794,89 @@ export default function AdminPanel({ onLogout }: Props) {
               ) : filteredAccounts.length === 0 ? (
                 <div className="text-center py-10 text-[#8893A5] text-sm">No accounts to show.</div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {filteredAccounts.map((account) => {
                     const selectedPlan = activationPlans[account.email] || 'week'
                     const subStatus = account.subscription?.status || ''
                     const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
                     const isCancelled = subStatus === 'CANCELLED'
+                    const statusBadge = account.banned
+                      ? { label: 'BANNED', cls: 'bg-[#E50914] text-white' }
+                      : account.active
+                        ? { label: 'ACTIVE', cls: 'bg-[#16A34A]/15 text-[#22C55E]' }
+                        : isPending
+                          ? { label: 'PENDING', cls: 'bg-[#FFD400]/15 text-[#FFD400]' }
+                          : account.subscription
+                            ? { label: isCancelled ? 'CANCELLED' : 'EXPIRED', cls: 'bg-[#E50914]/15 text-[#FF6B72]' }
+                            : { label: 'NO SUBSCRIPTION', cls: 'bg-[#131A2B] text-[#8893A5]' }
                     return (
-                      <div key={account.uid} className="bg-[#131A2B]/60 border border-[#1A2235] rounded-xl">
-                        <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className="text-sm font-bold truncate">{account.email}</p>
-                              {account.subscription && (
-                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${account.active ? 'bg-[#16A34A]/30 text-[#22C55E]' : isPending ? 'bg-yellow-600/30 text-[#FFD400]' : 'bg-[#E50914]/30 text-[#FF6B72]'}`}>
-                                  {account.active ? 'ACTIVE' : isPending ? 'PENDING' : isCancelled ? 'CANCELLED' : 'EXPIRED'}
-                                </span>
-                              )}
-                              {account.banned && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#E50914] text-white">BANNED</span>
-                              )}
+                      <div key={account.uid} className="rounded-xl border border-[#1A2235] bg-[#0D1220] hover:border-[#283244] transition-colors">
+                        <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr_auto] gap-4 p-4 items-start">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-semibold text-white truncate max-w-full">{account.email}</p>
+                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${statusBadge.cls}`}>{statusBadge.label}</span>
                             </div>
-                            <p className="text-[11px] text-[#8893A5] mt-0.5">
-                              {account.name ? `${account.name} · ` : ''}Joined {new Date(account.createdAt).toLocaleDateString()}
-                            </p>
+                            <p className="mt-1 text-xs text-[#8893A5] truncate">{account.name || '—'}</p>
+                            <p className="text-[11px] text-[#6B7280] mt-0.5">Joined {new Date(account.createdAt).toLocaleDateString()}</p>
                           </div>
-                          {account.subscription ? (
-                            <div className="sm:text-right text-[11px] text-[#8893A5] flex-shrink-0">
-                              <p className="text-sm font-bold text-white">
-                                {PLAN_LABELS[account.subscription.plan] || account.subscription.plan} · TZS {account.subscription.amount.toLocaleString()}
-                              </p>
-                              <p>{account.subscription.phone || 'No phone'}</p>
-                              <p>{isPending ? 'Awaiting admin approval' : `Expires ${new Date(account.subscription.expiresAt).toLocaleString()}`}</p>
-                              <p className="text-[10px] font-mono text-[#6B7280] truncate">{account.subscription.orderId}</p>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-[#6B7280] flex-shrink-0">No subscription</span>
-                          )}
-                        </div>
-                        <div className="px-4 pb-4 pt-3 border-t border-[#1A2235]/70 flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-semibold text-[#8893A5]">Manual package update</span>
-                          <select
-                            value={selectedPlan}
-                            onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
-                            className="bg-[#0D1220] border border-[#1A2235] rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-red-500/50"
-                          >
-                            <option value="day">1 Day · TZS 1,000</option>
-                            <option value="week">1 Week · TZS 3,000</option>
-                            <option value="month">1 Month · TZS 5,000</option>
-                          </select>
-                          <button
-                            onClick={() => handleActivate(account.email)}
-                            disabled={activatingEmail === account.email}
-                            className="px-3 py-1.5 bg-[#16A34A] hover:bg-green-700 disabled:opacity-60 rounded-lg text-xs font-semibold transition-colors"
-                          >
-                            {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm payment' : 'Activate'}
-                          </button>
-                          {account.subscription && (
-                            <button
-                              onClick={() => handleDeactivate(account.email)}
-                              disabled={activatingEmail === account.email}
-                              className="px-3 py-1.5 bg-red-900/40 hover:bg-red-900/60 disabled:opacity-60 text-[#FF8A90] rounded-lg text-xs font-semibold transition-colors"
+
+                          <div className="min-w-0">
+                            {account.subscription ? (
+                              <>
+                                <p className="text-sm font-semibold text-white">
+                                  {PLAN_LABELS[account.subscription.plan] || account.subscription.plan}
+                                  <span className="text-[#8893A5] font-medium"> · TZS {account.subscription.amount.toLocaleString()}</span>
+                                </p>
+                                <p className="text-xs text-[#8893A5] mt-1">{account.subscription.phone || 'No phone'}</p>
+                                <p className="text-xs text-[#8893A5]">{isPending ? 'Awaiting admin approval' : `Expires ${new Date(account.subscription.expiresAt).toLocaleString()}`}</p>
+                                <p className="text-[10px] font-mono text-[#6B7280] truncate">{account.subscription.orderId}</p>
+                              </>
+                            ) : (
+                              <div className="flex items-center h-full min-h-[40px]"><span className="text-xs text-[#6B7280]">No active subscription</span></div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col gap-2 lg:items-end">
+                            <select
+                              value={selectedPlan}
+                              onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
+                              className="w-full lg:w-40 bg-[#131A2B] border border-[#1A2235] rounded-lg px-2.5 py-2 text-xs text-[#C7CDD8] focus:outline-none focus:border-[#FFD400]"
                             >
-                              Deactivate
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleBan(account.email, !account.banned)}
-                            disabled={banningEmail === account.email}
-                            className={`ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 ${
-                              account.banned
-                                ? 'bg-[#16A34A]/20 text-[#22C55E] hover:bg-[#16A34A]/40'
-                                : 'bg-[#E50914]/20 text-[#FF6B72] hover:bg-[#E50914]/40'
-                            }`}
-                          >
-                            {banningEmail === account.email ? 'Working...' : account.banned ? 'Unban user' : 'Ban user'}
-                          </button>
+                              <option value="day">1 Day · TZS 1,000</option>
+                              <option value="week">1 Week · TZS 3,000</option>
+                              <option value="month">1 Month · TZS 5,000</option>
+                            </select>
+                            <div className="flex flex-wrap gap-2 lg:justify-end">
+                              <button
+                                onClick={() => handleActivate(account.email)}
+                                disabled={activatingEmail === account.email}
+                                className="px-3 py-2 bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 rounded-lg text-xs font-semibold text-white transition-colors"
+                              >
+                                {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm payment' : 'Activate'}
+                              </button>
+                              {account.subscription && (
+                                <button
+                                  onClick={() => handleDeactivate(account.email)}
+                                  disabled={activatingEmail === account.email}
+                                  className="px-3 py-2 bg-[#E50914]/15 hover:bg-[#E50914]/30 disabled:opacity-60 text-[#FF6B72] rounded-lg text-xs font-semibold transition-colors"
+                                >
+                                  Deactivate
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleBan(account.email, !account.banned)}
+                                disabled={banningEmail === account.email}
+                                className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 ${
+                                  account.banned
+                                    ? 'bg-[#16A34A]/15 text-[#22C55E] hover:bg-[#16A34A]/30'
+                                    : 'bg-[#131A2B] text-[#8893A5] hover:bg-[#1A2235] hover:text-[#FF6B72]'
+                                }`}
+                              >
+                                {banningEmail === account.email ? 'Working...' : account.banned ? 'Unban user' : 'Ban user'}
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     )

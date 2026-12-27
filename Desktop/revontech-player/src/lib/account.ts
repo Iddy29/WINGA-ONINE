@@ -156,6 +156,16 @@ export async function adminSetUserBanned(adminPass: string, email: string, banne
   if (!res.ok || !data.ok) throw new Error(data.error || `Could not update account (HTTP ${res.status})`)
 }
 
+export async function adminCreateUser(adminPass: string, email: string, password: string, name: string): Promise<void> {
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': adminPass },
+    body: JSON.stringify({ email, password, name }),
+  })
+  const data = await readJson(res)
+  if (!res.ok || !data.ok) throw new Error(data.error || `Could not create account (HTTP ${res.status})`)
+}
+
 export async function saveAdminPlans(adminPass: string, plans: Record<string, PlanSetting>): Promise<Record<string, PlanSetting>> {
   const res = await fetch('/api/admin/plans', {
     method: 'POST',

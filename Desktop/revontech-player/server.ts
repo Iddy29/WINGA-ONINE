@@ -246,6 +246,18 @@ app.post('/api/admin/ban', async (req: any, res: any) => {
   }
 })
 
+app.post('/api/admin/users', async (req: any, res: any) => {
+  const supplied = String(req.headers['x-admin-pass'] || '')
+  const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
+  if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })
+  try {
+    const user = await createUser(String(req.body?.email || ''), String(req.body?.password || ''), String(req.body?.name || ''))
+    res.json({ ok: true, user: publicUser(user) })
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: e?.message || 'Could not create account' })
+  }
+})
+
 app.post('/api/admin/subscription', async (req: any, res: any) => {
   const supplied = String(req.headers['x-admin-pass'] || '')
   const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'

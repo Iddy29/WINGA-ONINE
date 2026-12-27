@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react'
-import { BarChart3, Bell, Globe, KeyRound, LayoutDashboard, LogOut, Menu, Radio, Settings, Tag, Tv2, User, Users } from 'lucide-react'
+import { useState, useEffect, type FormEvent } from 'react'
+import { BarChart3, Bell, Check, ChevronLeft, ChevronRight, Globe, KeyRound, LayoutDashboard, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Search, Settings, Tag, Tv2, User, Users, X } from 'lucide-react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
 import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE, CLVER_DEFAULT_KEY } from '../lib/clver'
 import type { ClverCatalog, ClverChannel } from '../lib/clver'
-import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription, adminSetUserBanned, fetchAdminPlans, saveAdminPlans } from '../lib/account'
+import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription, adminSetUserBanned, adminCreateUser, fetchAdminPlans, saveAdminPlans } from '../lib/account'
 import type { AdminAccount, PlanSetting } from '../lib/account'
 import { getAdminPass } from '../lib/auth'
 import { getChannelSource, setChannelSource } from '../lib/source'
@@ -35,11 +35,20 @@ export default function AdminPanel({ onLogout }: Props) {
   const [pricingSaving, setPricingSaving] = useState(false)
   const [pricingMsg, setPricingMsg] = useState('')
   const [pricingError, setPricingError] = useState('')
+  const [editingPlan, setEditingPlan] = useState<string | null>(null)
+  const [planDraft, setPlanDraft] = useState<{ amount: number; offer: number | null }>({ amount: 0, offer: null })
   const [channelSource, setChannelSourceState] = useState<ChannelSource>(getChannelSource())
   const [accounts, setAccounts] = useState<AdminAccount[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState('')
   const [accountsFilter, setAccountsFilter] = useState<'all' | 'paid' | 'active'>('all')
+  const [accountsSearch, setAccountsSearch] = useState('')
+  const [accountsPage, setAccountsPage] = useState(1)
+  const [showAddAccount, setShowAddAccount] = useState(false)
+  const [addingAccount, setAddingAccount] = useState(false)
+  const [addAccountForm, setAddAccountForm] = useState({ email: '', name: '', password: '' })
+  const [addAccountError, setAddAccountError] = useState('')
+  const ACCOUNTS_PAGE_SIZE = 8
   const [accountStats, setAccountStats] = useState({ total: 0, paid: 0, active: 0 })
   const [activationPlans, setActivationPlans] = useState<Record<string, 'day' | 'week' | 'month'>>({})
   const [activatingEmail, setActivatingEmail] = useState('')
@@ -79,6 +88,10 @@ export default function AdminPanel({ onLogout }: Props) {
     loadAccounts()
   }, [])
 
+  useEffect(() => {
+    setAccountsPage(1)
+  }, [accountsFilter, accountsSearch])
+
   async function loadPricing() {
     setPricingLoading(true)
     setPricingError('')
@@ -110,6 +123,28 @@ export default function AdminPanel({ onLogout }: Props) {
 
   function updatePricing(key: string, field: 'amount' | 'offer', value: number | null) {
     setPricingPlans((prev) => ({ ...prev, [key]: { ...prev[key], [field]: value } }))
+  }
+
+  function startEditPlan(key: string) {
+    const p = pricingPlans[key]
+    if (!p) return
+    setEditingPlan(key)
+    setPlanDraft({ amount: p.amount, offer: p.offer ?? null })
+  }
+
+  function applyEditPlan(key: string) {
+    if (!planDraft.amount || planDraft.amount < 1) return
+    updatePricing(key, 'amount', planDraft.amount)
+    updatePricing(key, 'offer', planDraft.offer && planDraft.offer > 0 ? planDraft.offer : null)
+    setEditingPlan(null)
+  }
+
+  function clearOffers() {
+    if (!confirm('Clear all offer prices?')) return
+    setPricingPlans((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, offer: null }])))
+    setEditingPlan(null)
+    setPricingMsg('Offers cleared — click Save Changes to apply')
+    setTimeout(() => setPricingMsg(''), 3000)
   }
 
   async function loadChannels() {
@@ -163,6 +198,32 @@ export default function AdminPanel({ onLogout }: Props) {
       setActivationError(e instanceof Error ? e.message : String(e))
     } finally {
       setActivatingEmail('')
+    }
+  }
+
+  async function handleAddAccount(e: FormEvent) {
+    e.preventDefault()
+    const email = addAccountForm.email.trim().toLowerCase()
+    const password = addAccountForm.password
+    const name = addAccountForm.name.trim()
+    if (!email || !password) {
+      setAddAccountError('Email and password are required')
+      return
+    }
+    setAddingAccount(true)
+    setAddAccountError('')
+    setActivationMsg('')
+    setActivationError('')
+    try {
+      await adminCreateUser(getAdminPass(), email, password, name)
+      setActivationMsg(`Created account ${email}`)
+      setShowAddAccount(false)
+      setAddAccountForm({ email: '', name: '', password: '' })
+      await loadAccounts()
+    } catch (err) {
+      setAddAccountError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setAddingAccount(false)
     }
   }
 
@@ -278,10 +339,22 @@ export default function AdminPanel({ onLogout }: Props) {
     return matchesCategory && matchesSearch
   })
   const filteredAccounts = accounts.filter((account) => {
+    const q = accountsSearch.trim().toLowerCase()
+    const matchesSearch = !q
+      || account.email.toLowerCase().includes(q)
+      || (account.name || '').toLowerCase().includes(q)
+      || (account.subscription?.phone || '').toLowerCase().includes(q)
+      || (account.subscription?.orderId || '').toLowerCase().includes(q)
+    if (!matchesSearch) return false
     if (accountsFilter === 'paid') return !!account.subscription
     if (accountsFilter === 'active') return account.active
     return true
   })
+  const accountsTotalPages = Math.max(1, Math.ceil(filteredAccounts.length / ACCOUNTS_PAGE_SIZE))
+  const accountsSafePage = Math.min(accountsPage, accountsTotalPages)
+  const pagedAccounts = filteredAccounts.slice((accountsSafePage - 1) * ACCOUNTS_PAGE_SIZE, accountsSafePage * ACCOUNTS_PAGE_SIZE)
+  const accountsRangeStart = filteredAccounts.length === 0 ? 0 : (accountsSafePage - 1) * ACCOUNTS_PAGE_SIZE + 1
+  const accountsRangeEnd = Math.min(accountsSafePage * ACCOUNTS_PAGE_SIZE, filteredAccounts.length)
 
   const tokenCountdown = tokenInfo.expiresAt
     ? Math.max(0, Math.round((tokenInfo.expiresAt.getTime() - Date.now()) / 60000))
@@ -823,48 +896,72 @@ export default function AdminPanel({ onLogout }: Props) {
 
         {activeTab === 'accounts' && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-              <div className="bg-[#111A35] border border-[#273456] rounded-xl px-5 py-4 flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
+              <div>
+                <h2 className="text-[26px] font-bold text-white leading-tight">Paid Accounts</h2>
+                <p className="text-[13px] text-[#A7B1CC] mt-1">Manage registered customers, their subscriptions and account access.</p>
+              </div>
+              <button
+                onClick={() => { setAddAccountError(''); setShowAddAccount(true) }}
+                className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-[10px] bg-[#713BFF] hover:bg-[#875CFF] text-white text-sm font-semibold transition-colors"
+              >
+                <Plus size={18} /> Add Account
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-5">
+              <div className="bg-[#111A35] border border-[#273456] rounded-[14px] px-5 py-4 flex items-center justify-between">
                 <div>
                   <div className="text-[11px] font-medium text-[#A7B1CC]">Registered Accounts</div>
-                  <div className="mt-1 text-3xl font-bold text-white leading-none">{accountStats.total}</div>
+                  <div className="mt-1 text-[30px] font-bold text-white leading-none">{accountStats.total}</div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#16213F] text-[#A7B1CC]"><Users size={18} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#16213F] text-[#A7B1CC]"><Users size={18} /></span>
               </div>
-              <div className="bg-[#111A35] border border-[#273456] rounded-xl px-5 py-4 flex items-center justify-between">
+              <div className="bg-[#111A35] border border-[#273456] rounded-[14px] px-5 py-4 flex items-center justify-between">
                 <div>
                   <div className="text-[11px] font-medium text-[#A7B1CC]">Paid Accounts</div>
-                  <div className="mt-1 text-3xl font-bold text-[#713BFF] leading-none">{accountStats.paid}</div>
+                  <div className="mt-1 text-[30px] font-bold text-[#713BFF] leading-none">{accountStats.paid}</div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#713BFF]/10 text-[#713BFF]"><Tag size={18} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#713BFF]/10 text-[#713BFF]"><Tag size={18} /></span>
               </div>
-              <div className="bg-[#111A35] border border-[#273456] rounded-xl px-5 py-4 flex items-center justify-between">
+              <div className="bg-[#111A35] border border-[#273456] rounded-[14px] px-5 py-4 flex items-center justify-between">
                 <div>
                   <div className="text-[11px] font-medium text-[#A7B1CC]">Active Subscriptions</div>
-                  <div className="mt-1 text-3xl font-bold text-[#10D994] leading-none">{accountStats.active}</div>
+                  <div className="mt-1 text-[30px] font-bold text-[#10D994] leading-none">{accountStats.active}</div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#10D994]/10 text-[#10D994]"><KeyRound size={18} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#10D994]/10 text-[#10D994]"><KeyRound size={18} /></span>
               </div>
             </div>
 
-            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-                <div className="flex-1">
-                  <h2 className="text-lg font-bold">Accounts & Subscriptions</h2>
+            <div className="bg-[#111A35] border border-[#273456] rounded-[14px] p-5 sm:p-6">
+              <div className="flex flex-col xl:flex-row xl:items-center gap-3 mb-4">
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-[17px] font-semibold text-white">Accounts &amp; Subscriptions</h3>
                   <p className="text-xs text-[#A7B1CC] mt-0.5">Every registered user and their payment plan. The admin account is not listed.</p>
                 </div>
-                <div className="flex gap-2">
-                  {(['all', 'paid', 'active'] as const).map((filter) => (
-                    <button
-                      key={filter}
-                      onClick={() => setAccountsFilter(filter)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#713BFF] text-white' : 'bg-[#16213F] text-[#A7B1CC] hover:bg-[#273456]'}`}
-                    >
-                      {filter}
-                    </button>
-                  ))}
-                  <button onClick={loadAccounts} className="px-3 py-1.5 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs font-semibold transition-colors">
-                    Refresh
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex gap-1 rounded-[10px] bg-[#070B18] p-1">
+                    {(['all', 'paid', 'active'] as const).map((filter) => (
+                      <button
+                        key={filter}
+                        onClick={() => setAccountsFilter(filter)}
+                        className={`px-3.5 h-9 rounded-[8px] text-[13px] font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#713BFF] text-white' : 'text-[#A7B1CC] hover:text-white'}`}
+                      >
+                        {filter}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#75819E] pointer-events-none" />
+                    <input
+                      value={accountsSearch}
+                      onChange={(e) => setAccountsSearch(e.target.value)}
+                      placeholder="Search accounts..."
+                      className="h-11 w-full sm:w-56 bg-[#182340] border border-[#273456] rounded-[10px] pl-9 pr-3 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                    />
+                  </div>
+                  <button onClick={loadAccounts} className="inline-flex items-center gap-2 h-11 px-4 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[10px] text-[13px] font-semibold text-[#A7B1CC] hover:text-white transition-colors">
+                    <RefreshCw size={15} className={accountsLoading ? 'animate-spin' : ''} /> Refresh
                   </button>
                 </div>
               </div>
@@ -882,159 +979,388 @@ export default function AdminPanel({ onLogout }: Props) {
               {accountsLoading ? (
                 <div className="text-center py-10 text-[#A7B1CC] text-sm">Loading accounts...</div>
               ) : filteredAccounts.length === 0 ? (
-                <div className="text-center py-10 text-[#A7B1CC] text-sm">No accounts to show.</div>
+                <div className="text-center py-10 text-[#A7B1CC] text-sm">{accountsSearch.trim() ? 'No accounts match your search.' : 'No accounts to show.'}</div>
               ) : (
-                <div className="space-y-2.5">
-                  {filteredAccounts.map((account) => {
-                    const selectedPlan = activationPlans[account.email] || 'week'
-                    const subStatus = account.subscription?.status || ''
-                    const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
-                    const isCancelled = subStatus === 'CANCELLED'
-                    const statusBadge = account.banned
-                      ? { label: 'BANNED', cls: 'bg-[#713BFF] text-white' }
-                      : account.active
-                        ? { label: 'ACTIVE', cls: 'bg-[#10D994]/15 text-[#10D994]' }
-                        : isPending
-                          ? { label: 'PENDING', cls: 'bg-[#713BFF]/15 text-[#713BFF]' }
-                          : account.subscription
-                            ? { label: isCancelled ? 'CANCELLED' : 'EXPIRED', cls: 'bg-[#713BFF]/15 text-[#FF4D65]' }
-                            : { label: 'NO SUBSCRIPTION', cls: 'bg-[#16213F] text-[#A7B1CC]' }
-                    return (
-                      <div key={account.uid} className="rounded-xl border border-[#273456] bg-[#111A35] hover:border-[#33406A] transition-colors">
-                        <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr_auto] gap-4 p-4 items-start">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-sm font-semibold text-white truncate max-w-full">{account.email}</p>
-                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${statusBadge.cls}`}>{statusBadge.label}</span>
-                            </div>
-                            <p className="mt-1 text-xs text-[#A7B1CC] truncate">{account.name || '—'}</p>
-                            <p className="text-[11px] text-[#75819E] mt-0.5">Joined {new Date(account.createdAt).toLocaleDateString()}</p>
-                          </div>
-
-                          <div className="min-w-0">
-                            {account.subscription ? (
-                              <>
-                                <p className="text-sm font-semibold text-white">
-                                  {PLAN_LABELS[account.subscription.plan] || account.subscription.plan}
-                                  <span className="text-[#A7B1CC] font-medium"> · TZS {account.subscription.amount.toLocaleString()}</span>
-                                </p>
-                                <p className="text-xs text-[#A7B1CC] mt-1">{account.subscription.phone || 'No phone'}</p>
-                                <p className="text-xs text-[#A7B1CC]">{isPending ? 'Awaiting admin approval' : `Expires ${new Date(account.subscription.expiresAt).toLocaleString()}`}</p>
-                                <p className="text-[10px] font-mono text-[#75819E] truncate">{account.subscription.orderId}</p>
-                              </>
-                            ) : (
-                              <div className="flex items-center h-full min-h-[40px]"><span className="text-xs text-[#75819E]">No active subscription</span></div>
-                            )}
-                          </div>
-
-                          <div className="flex flex-col gap-2 lg:items-end">
-                            <select
-                              value={selectedPlan}
-                              onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
-                              className="w-full lg:w-40 bg-[#16213F] border border-[#273456] rounded-lg px-2.5 py-2 text-xs text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
-                            >
-                              <option value="day">1 Day · TZS 1,000</option>
-                              <option value="week">1 Week · TZS 3,000</option>
-                              <option value="month">1 Month · TZS 5,000</option>
-                            </select>
-                            <div className="flex flex-wrap gap-2 lg:justify-end">
-                              <button
-                                onClick={() => handleActivate(account.email)}
-                                disabled={activatingEmail === account.email}
-                                className="px-3 py-2 bg-[#10D994] hover:bg-[#15803D] disabled:opacity-60 rounded-lg text-xs font-semibold text-white transition-colors"
-                              >
-                                {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm payment' : 'Activate'}
-                              </button>
-                              {account.subscription && (
-                                <button
-                                  onClick={() => handleDeactivate(account.email)}
-                                  disabled={activatingEmail === account.email}
-                                  className="px-3 py-2 bg-[#713BFF]/15 hover:bg-[#713BFF]/30 disabled:opacity-60 text-[#FF4D65] rounded-lg text-xs font-semibold transition-colors"
+                <>
+                  <div className="overflow-x-auto rounded-[12px] border border-[#273456]">
+                    <table className="w-full min-w-[1040px] border-collapse text-left">
+                      <thead>
+                        <tr className="bg-[#16213F] text-[11px] uppercase tracking-wide text-[#75819E]">
+                          <th className="px-4 py-3 font-semibold">Customer</th>
+                          <th className="px-4 py-3 font-semibold">Subscription</th>
+                          <th className="px-4 py-3 font-semibold">Status</th>
+                          <th className="px-4 py-3 font-semibold">Joined</th>
+                          <th className="px-4 py-3 font-semibold">Pricing Plan</th>
+                          <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedAccounts.map((account) => {
+                          const selectedPlan = activationPlans[account.email] || 'week'
+                          const subStatus = account.subscription?.status || ''
+                          const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
+                          const statusBadge = account.banned
+                            ? { label: 'Suspended', cls: 'bg-[#FF4D65]/15 text-[#FF4D65] border-[#FF4D65]/30' }
+                            : account.active
+                              ? { label: 'Active', cls: 'bg-[#10D994]/15 text-[#10D994] border-[#10D994]/30' }
+                              : isPending
+                                ? { label: 'Pending', cls: 'bg-[#FFAA35]/15 text-[#FFAA35] border-[#FFAA35]/30' }
+                                : account.subscription
+                                  ? { label: 'Suspended', cls: 'bg-[#FF4D65]/15 text-[#FF4D65] border-[#FF4D65]/30' }
+                                  : { label: 'No Subscription', cls: 'bg-[#16213F] text-[#A7B1CC] border-[#273456]' }
+                          return (
+                            <tr key={account.uid} className="border-t border-[#273456] hover:bg-[#16213F]/50 transition-colors align-top">
+                              <td className="px-4 py-3.5">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#16213F] border border-[#273456] text-[#A7B1CC] shrink-0"><User size={14} /></span>
+                                  <div className="min-w-0">
+                                    <p className="text-[13px] font-semibold text-white truncate max-w-[200px]" title={account.email}>{account.email}</p>
+                                    <p className="text-[12px] text-[#A7B1CC] truncate max-w-[200px]">{account.name || '—'}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                {account.subscription ? (
+                                  <div className="space-y-0.5">
+                                    <p className="text-[13px] font-semibold text-white">
+                                      {PLAN_LABELS[account.subscription.plan] || account.subscription.plan}
+                                      <span className="text-[#A7B1CC] font-normal"> · TZS {account.subscription.amount.toLocaleString()}</span>
+                                    </p>
+                                    <p className="text-[12px] text-[#A7B1CC]">{account.subscription.phone || 'No phone'}</p>
+                                    <p className="text-[12px] text-[#A7B1CC]">
+                                      {isPending
+                                        ? 'Awaiting admin approval'
+                                        : account.active
+                                          ? `Expires ${new Date(account.subscription.expiresAt).toLocaleDateString()}`
+                                          : `Expired ${new Date(account.subscription.expiresAt).toLocaleDateString()}`}
+                                    </p>
+                                    <p className="text-[11px] font-mono text-[#75819E] truncate max-w-[180px]" title={account.subscription.orderId}>{account.subscription.orderId}</p>
+                                  </div>
+                                ) : (
+                                  <span className="text-[12px] text-[#75819E]">No subscription</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${statusBadge.cls}`}>{statusBadge.label}</span>
+                              </td>
+                              <td className="px-4 py-3.5 text-[12px] text-[#A7B1CC] whitespace-nowrap">{new Date(account.createdAt).toLocaleDateString()}</td>
+                              <td className="px-4 py-3.5">
+                                <select
+                                  value={selectedPlan}
+                                  onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
+                                  className="h-10 w-[128px] bg-[#182340] border border-[#273456] rounded-[10px] px-2.5 text-[12px] text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
                                 >
-                                  Deactivate
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleBan(account.email, !account.banned)}
-                                disabled={banningEmail === account.email}
-                                className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 ${
-                                  account.banned
-                                    ? 'bg-[#10D994]/15 text-[#10D994] hover:bg-[#10D994]/30'
-                                    : 'bg-[#16213F] text-[#A7B1CC] hover:bg-[#273456] hover:text-[#FF4D65]'
-                                }`}
-                              >
-                                {banningEmail === account.email ? 'Working...' : account.banned ? 'Unban user' : 'Ban user'}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                                  <option value="day">1 Day</option>
+                                  <option value="week">1 Week</option>
+                                  <option value="month">1 Month</option>
+                                </select>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => handleActivate(account.email)}
+                                    disabled={activatingEmail === account.email}
+                                    className="h-9 px-3 bg-[#10D994] hover:brightness-110 disabled:opacity-60 rounded-[8px] text-[12px] font-semibold text-[#070B18] whitespace-nowrap transition-all"
+                                  >
+                                    {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm Payment' : 'Activate'}
+                                  </button>
+                                  {account.subscription && (
+                                    <button
+                                      onClick={() => handleDeactivate(account.email)}
+                                      disabled={activatingEmail === account.email}
+                                      className="h-9 px-3 bg-[#FF4D65]/12 hover:bg-[#FF4D65]/20 border border-[#FF4D65]/30 disabled:opacity-60 text-[#FF4D65] rounded-[8px] text-[12px] font-semibold whitespace-nowrap transition-colors"
+                                    >
+                                      Deactivate
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleBan(account.email, !account.banned)}
+                                    disabled={banningEmail === account.email}
+                                    className={`h-9 px-3 rounded-[8px] text-[12px] font-semibold whitespace-nowrap transition-colors disabled:opacity-60 border ${
+                                      account.banned
+                                        ? 'bg-[#10D994]/12 hover:bg-[#10D994]/20 border-[#10D994]/30 text-[#10D994]'
+                                        : 'bg-[#16213F] hover:bg-[#273456] border-[#273456] text-[#A7B1CC] hover:text-[#FF4D65]'
+                                    }`}
+                                  >
+                                    {banningEmail === account.email ? 'Working...' : account.banned ? 'Unban User' : 'Ban User'}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
+                    <p className="text-xs text-[#A7B1CC]">Showing {accountsRangeStart}–{accountsRangeEnd} of {filteredAccounts.length}</p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setAccountsPage(Math.max(1, accountsSafePage - 1))}
+                        disabled={accountsSafePage <= 1}
+                        className="inline-flex items-center gap-1 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] disabled:opacity-40 rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] transition-colors"
+                      >
+                        <ChevronLeft size={15} /> Prev
+                      </button>
+                      <span className="text-xs text-[#A7B1CC] px-2">Page {accountsSafePage} of {accountsTotalPages}</span>
+                      <button
+                        onClick={() => setAccountsPage(Math.min(accountsTotalPages, accountsSafePage + 1))}
+                        disabled={accountsSafePage >= accountsTotalPages}
+                        className="inline-flex items-center gap-1 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] disabled:opacity-40 rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] transition-colors"
+                      >
+                        Next <ChevronRight size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
+
+            {showAddAccount && (
+              <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4" onClick={() => { if (!addingAccount) setShowAddAccount(false) }}>
+                <div className="w-full max-w-md rounded-2xl border border-[#273456] bg-[#111A35] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-start justify-between gap-3 mb-5">
+                    <div>
+                      <h3 className="text-[18px] font-bold text-white">Add Account</h3>
+                      <p className="text-xs text-[#A7B1CC] mt-1">Create a new customer login for KITONGA TV.</p>
+                    </div>
+                    <button onClick={() => setShowAddAccount(false)} disabled={addingAccount} className="text-[#A7B1CC] hover:text-white p-1" aria-label="Close"><X size={20} /></button>
+                  </div>
+                  <form onSubmit={handleAddAccount} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-[#A7B1CC]">Email</label>
+                      <input
+                        type="email"
+                        required
+                        autoFocus
+                        value={addAccountForm.email}
+                        onChange={(e) => setAddAccountForm((prev) => ({ ...prev, email: e.target.value }))}
+                        placeholder="customer@example.com"
+                        className="w-full h-11 bg-[#182340] border border-[#273456] rounded-[10px] px-3.5 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-[#A7B1CC]">Full name</label>
+                      <input
+                        type="text"
+                        value={addAccountForm.name}
+                        onChange={(e) => setAddAccountForm((prev) => ({ ...prev, name: e.target.value }))}
+                        placeholder="Optional"
+                        className="w-full h-11 bg-[#182340] border border-[#273456] rounded-[10px] px-3.5 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-[#A7B1CC]">Password</label>
+                      <input
+                        type="text"
+                        required
+                        value={addAccountForm.password}
+                        onChange={(e) => setAddAccountForm((prev) => ({ ...prev, password: e.target.value }))}
+                        placeholder="Set a password"
+                        className="w-full h-11 bg-[#182340] border border-[#273456] rounded-[10px] px-3.5 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                      />
+                    </div>
+                    {addAccountError && (
+                      <div className="bg-[#FF4D65]/10 border border-[#FF4D65]/40 rounded-[10px] p-3 text-xs text-[#FF4D65]">{addAccountError}</div>
+                    )}
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <button type="button" onClick={() => setShowAddAccount(false)} disabled={addingAccount}
+                        className="h-11 px-4 rounded-[10px] bg-[#16213F] hover:bg-[#273456] text-sm font-semibold text-[#A7B1CC] transition-colors">
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={addingAccount}
+                        className="h-11 px-5 rounded-[10px] bg-[#713BFF] hover:bg-[#875CFF] disabled:opacity-60 text-sm font-semibold text-white transition-colors">
+                        {addingAccount ? 'Creating...' : 'Create Account'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
           </>
         )}
 
         {activeTab === 'pricing' && (
           <>
-            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
-              <div className="flex items-start justify-between gap-4 mb-5">
-                <div>
-                  <h2 className="text-lg font-bold text-white">Subscription Pricing &amp; Offers</h2>
-                  <p className="text-xs text-[#A7B1CC] mt-1">Set the price for each plan. If an offer price is set, customers pay the offer price and the original is shown struck through.</p>
-                </div>
-                <button onClick={loadPricing} className="px-3 py-1.5 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs font-semibold text-[#A7B1CC] transition-colors">Refresh</button>
+            <div className="mb-5">
+              <h2 className="text-[26px] font-bold text-white leading-tight">Pricing &amp; Offers</h2>
+              <p className="text-[13px] text-[#A7B1CC] mt-1">Set standard prices and promotional offers for each subscription plan.</p>
+            </div>
+
+            <div className="rounded-[14px] border border-[#273456] bg-[#111A35] p-5 sm:p-6 mb-5">
+              <div className="mb-4">
+                <h3 className="text-[17px] font-semibold text-white">Subscription Pricing &amp; Offers</h3>
+                <p className="text-xs text-[#A7B1CC] mt-0.5">Customers pay the offer price when set; the standard price is shown struck through.</p>
               </div>
 
-              {pricingError && <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">{pricingError}</div>}
-              {pricingMsg && <div className="bg-green-900/30 border border-green-700/60 rounded-xl p-3 mb-4 text-sm text-green-300">{pricingMsg}</div>}
+              {pricingError && <div className="bg-red-900/40 border border-red-700 rounded-[10px] p-3 mb-4 text-sm text-[#FF4D65]">{pricingError}</div>}
+              {pricingMsg && <div className="bg-green-900/30 border border-green-700/60 rounded-[10px] p-3 mb-4 text-sm text-green-300">{pricingMsg}</div>}
 
               {pricingLoading ? (
                 <div className="text-center py-10 text-[#A7B1CC] text-sm">Loading pricing...</div>
               ) : (
-                <div className="space-y-3">
+                <div className="overflow-x-auto rounded-[12px] border border-[#273456]">
+                  <table className="w-full min-w-[900px] border-collapse text-left">
+                    <thead>
+                      <tr className="bg-[#16213F] text-[11px] uppercase tracking-wide text-[#75819E]">
+                        <th className="px-4 py-3 font-semibold">Plan</th>
+                        <th className="px-4 py-3 font-semibold">Duration</th>
+                        <th className="px-4 py-3 font-semibold">Standard Price (TZS)</th>
+                        <th className="px-4 py-3 font-semibold">Offer Price (TZS)</th>
+                        <th className="px-4 py-3 font-semibold">Customer Pays (TZS)</th>
+                        <th className="px-4 py-3 font-semibold">Status</th>
+                        <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(['day', 'week', 'month'] as const).map((key) => {
+                        const p = pricingPlans[key]
+                        if (!p) return null
+                        const isEditing = editingPlan === key
+                        const draftOffer = planDraft.offer && planDraft.offer > 0 ? planDraft.offer : null
+                        const standard = isEditing ? planDraft.amount : p.amount
+                        const offer = isEditing ? draftOffer : (p.offer && p.offer > 0 ? p.offer : null)
+                        const effective = offer ?? standard
+                        return (
+                          <tr key={key} className="border-t border-[#273456] hover:bg-[#16213F]/50 transition-colors">
+                            <td className="px-4 py-3.5">
+                              <span className="text-[13px] font-semibold text-white">{p.label}</span>
+                            </td>
+                            <td className="px-4 py-3.5 text-[13px] text-[#A7B1CC] whitespace-nowrap">{p.days} day{p.days === 1 ? '' : 's'}</td>
+                            <td className="px-4 py-3.5">
+                              {isEditing ? (
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={planDraft.amount}
+                                  onChange={(e) => setPlanDraft((prev) => ({ ...prev, amount: Number(e.target.value) }))}
+                                  className="h-11 w-28 bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-sm text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
+                                />
+                              ) : (
+                                <span className={`text-[13px] ${offer ? 'text-[#75819E] line-through' : 'text-[#F8FAFF] font-medium'}`}>{p.amount.toLocaleString()}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              {isEditing ? (
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={planDraft.offer ?? ''}
+                                  placeholder="No offer"
+                                  onChange={(e) => setPlanDraft((prev) => ({ ...prev, offer: e.target.value === '' ? null : Number(e.target.value) }))}
+                                  className="h-11 w-28 bg-[#182340] border border-[#273456] rounded-[10px] px-3 text-sm text-[#F8FAFF] placeholder-[#75819E] focus:outline-none focus:border-[#713BFF]"
+                                />
+                              ) : (
+                                <span className="text-[13px] text-[#A7B1CC]">{offer ? offer.toLocaleString() : '—'}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              {offer ? (
+                                <span className="inline-flex items-center gap-2">
+                                  <span className="text-[12px] text-[#75819E] line-through">{standard.toLocaleString()}</span>
+                                  <span className="text-[14px] font-bold text-[#10D994]">{effective.toLocaleString()}</span>
+                                </span>
+                              ) : (
+                                <span className="text-[14px] font-bold text-[#F8FAFF]">{effective.toLocaleString()}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-md border whitespace-nowrap ${offer ? 'bg-[#10D994]/15 text-[#10D994] border-[#10D994]/30' : 'bg-[#16213F] text-[#A7B1CC] border-[#273456]'}`}>
+                                {offer ? 'Offer Active' : 'Standard'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isEditing ? (
+                                  <>
+                                    <button
+                                      onClick={() => applyEditPlan(key)}
+                                      disabled={!planDraft.amount || planDraft.amount < 1}
+                                      className="inline-flex items-center gap-1.5 h-9 px-3 bg-[#10D994] hover:brightness-110 disabled:opacity-50 rounded-[8px] text-[12px] font-semibold text-[#070B18] transition-all"
+                                    >
+                                      <Check size={14} /> Apply
+                                    </button>
+                                    <button
+                                      onClick={() => setEditingPlan(null)}
+                                      className="inline-flex items-center gap-1.5 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] hover:text-white transition-colors"
+                                    >
+                                      <X size={14} /> Cancel
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    onClick={() => startEditPlan(key)}
+                                    className="inline-flex items-center gap-1.5 h-9 px-3 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[8px] text-[12px] font-semibold text-[#A7B1CC] hover:text-white transition-colors"
+                                  >
+                                    <Pencil size={14} /> Edit
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 mt-5">
+                <button
+                  onClick={handleSavePricing}
+                  disabled={pricingSaving}
+                  className="inline-flex items-center gap-2 h-11 px-5 bg-[#713BFF] hover:bg-[#875CFF] disabled:opacity-60 rounded-[10px] text-sm font-semibold text-white transition-colors"
+                >
+                  {pricingSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+                <button
+                  onClick={clearOffers}
+                  className="h-11 px-4 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[10px] text-sm font-semibold text-[#A7B1CC] hover:text-white transition-colors"
+                >
+                  Clear Offers
+                </button>
+                <button
+                  onClick={loadPricing}
+                  className="inline-flex items-center gap-2 h-11 px-4 bg-[#16213F] hover:bg-[#273456] border border-[#273456] rounded-[10px] text-sm font-semibold text-[#A7B1CC] hover:text-white transition-colors"
+                >
+                  <RefreshCw size={15} className={pricingLoading ? 'animate-spin' : ''} /> Refresh
+                </button>
+              </div>
+            </div>
+
+            {Object.keys(pricingPlans).length > 0 && (
+              <div>
+                <h3 className="text-[17px] font-semibold text-white mb-3">Plan Preview</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   {(['day', 'week', 'month'] as const).map((key) => {
                     const p = pricingPlans[key]
                     if (!p) return null
-                    const effective = p.offer && p.offer > 0 ? p.offer : p.amount
+                    const offer = p.offer && p.offer > 0 ? p.offer : null
+                    const effective = offer ?? p.amount
                     return (
-                      <div key={key} className="bg-[#16213F] border border-[#273456] rounded-xl p-4 flex flex-col sm:flex-row sm:items-end gap-4">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-white">{p.label}</p>
-                          <p className="text-[11px] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'} · Customer pays TZS {effective.toLocaleString()}</p>
+                      <div key={key} className={`rounded-[14px] border p-5 ${offer ? 'border-[#713BFF] bg-[#713BFF]/5' : 'border-[#273456] bg-[#111A35]'}`}>
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <span className="text-[15px] font-semibold text-white">{p.label}</span>
+                          {offer ? (
+                            <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-md bg-[#10D994]/15 text-[#10D994]">Offer</span>
+                          ) : (
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-1 rounded-md bg-[#16213F] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'}</span>
+                          )}
                         </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-semibold text-[#A7B1CC]">Price (TZS)</label>
-                          <input type="number" min={1} value={p.amount}
-                            onChange={(e) => updatePricing(key, 'amount', Number(e.target.value))}
-                            className="w-32 bg-[#111A35] border border-[#273456] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#713BFF]" />
+                        <div className="flex items-end gap-2">
+                          <span className="text-[30px] font-bold text-white leading-none">{effective.toLocaleString()}</span>
+                          <span className="text-[12px] text-[#A7B1CC] mb-0.5">TZS</span>
                         </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-semibold text-[#A7B1CC]">Offer price (TZS)</label>
-                          <input type="number" min={1} value={p.offer ?? ''}
-                            placeholder="No offer"
-                            onChange={(e) => updatePricing(key, 'offer', e.target.value === '' ? null : Number(e.target.value))}
-                            className="w-32 bg-[#111A35] border border-[#273456] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#713BFF] placeholder-[#75819E]" />
-                        </div>
+                        {offer && (
+                          <p className="mt-2 text-[12px] text-[#75819E]">Was <span className="line-through">{p.amount.toLocaleString()} TZS</span> — save {(p.amount - offer).toLocaleString()} TZS</p>
+                        )}
+                        <p className="mt-3 text-[12px] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'} access to all channels</p>
                       </div>
                     )
                   })}
                 </div>
-              )}
-
-              <div className="flex items-center gap-3 mt-5">
-                <button onClick={handleSavePricing} disabled={pricingSaving}
-                  className="px-5 py-2.5 bg-[#713BFF] hover:brightness-110 disabled:opacity-60 rounded-xl text-sm font-bold text-[#070B18] transition-all">
-                  {pricingSaving ? 'Saving...' : 'Save Pricing & Offers'}
-                </button>
-                <button onClick={() => { if (confirm('Clear all offer prices?')) setPricingPlans((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, offer: null }]))) }}
-                  className="px-4 py-2.5 bg-[#16213F] hover:bg-[#273456] rounded-xl text-sm font-semibold text-[#A7B1CC] transition-colors">
-                  Clear Offers
-                </button>
               </div>
-            </div>
+            )}
           </>
         )}
         </main>

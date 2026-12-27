@@ -174,11 +174,7 @@ app.get('/api/proxy', async (req, res) => {
 })
 
 app.get('/api/token', (_req, res) => {
-  const token = process.env.CDN_TOKEN || ''
-  if (!token) {
-    return res.status(503).json({ error: 'CDN_TOKEN not configured on server' })
-  }
-  res.json({ token })
+  res.status(404).json({ error: 'Not found' })
 })
 
 app.post('/api/auth/signup', async (req: any, res: any) => {

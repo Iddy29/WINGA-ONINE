@@ -1,28 +1,33 @@
 import process from 'node:process'
 import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription, saveOrder, getPlans, effectivePrice, activateSubscriptionForEmail } from '../_lib/auth.js'
+import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse, isValidOrderId } from '../_lib/security.js'
 
 const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
 const DSN_SUCCESS = ['successful', 'success', 'paid', 'completed']
 const DSN_FAILED = ['failed', 'cancelled', 'expired', 'rejected']
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  applyApiHeaders(res)
+  setCors(req, res, 'POST, OPTIONS', 'Content-Type, Authorization')
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ ok: false, paid: false, error: 'Method not allowed' })
 
   const payload = verifyToken(bearerToken(req.headers))
   if (!payload) return res.status(401).json({ ok: false, paid: false, error: 'Please sign in first' })
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
+  const limit = rateLimit(req, 'order-status', 120, 60 * 1000, payload.email)
+  if (!limit.ok) return rateLimitResponse(res, limit.retryAfter)
+
+  const body = parseBody(req)
+  if (!body) return res.status(400).json({ ok: false, paid: false, error: 'Invalid request' })
   const orderId = String(body.orderId || '')
   const submitForReview = body.submitForReview === true
-  if (!orderId) return res.status(400).json({ ok: false, paid: false, error: 'Missing order id' })
+  if (!isValidOrderId(orderId)) return res.status(400).json({ ok: false, paid: false, error: 'Invalid order id' })
 
   let order: any = null
   try { order = await getOrder(orderId) } catch { order = null }
-  if (order?.email && order.email !== payload.email) {
+  if (!order) return res.status(404).json({ ok: false, paid: false, error: 'Order not found' })
+  if (order.email && order.email !== payload.email) {
     return res.status(403).json({ ok: false, paid: false, error: 'This order belongs to another account' })
   }
 
@@ -116,6 +121,9 @@ export default async function handler(req: any, res: any) {
   }
 
   if (orderId.startsWith('demo_')) {
+    if (order.demo !== true && process.env.PAYMENTS_DEMO !== '1') {
+      return res.status(400).json({ ok: false, paid: false, error: 'Invalid order id' })
+    }
     const createdAt = Number(orderId.split('_')[1]) || Date.now()
     const paid = Date.now() - createdAt > 1500
     return finish(paid, paid ? 'SUCCESS' : 'PENDING')
@@ -134,7 +142,7 @@ export default async function handler(req: any, res: any) {
     })
     const data: any = await response.json().catch(() => null)
     if (!response.ok || !data) {
-      return res.status(502).json({ ok: false, paid: false, error: data?.message || 'Payment gateway unavailable' })
+      return res.status(502).json({ ok: false, paid: false, error: 'Payment gateway unavailable' })
     }
 
     const paymentStatus = String(data.payment_status || '').toLowerCase()
@@ -159,10 +167,10 @@ export default async function handler(req: any, res: any) {
     }
 
     return finish(false, (paymentStatus || 'pending').toUpperCase())
-  } catch (e: any) {
+  } catch {
     if (submitForReview && order) {
       return submitPending('Payment submitted for admin approval.')
     }
-    return res.status(502).json({ ok: false, paid: false, error: e?.message || 'Payment gateway unavailable' })
+    return res.status(502).json({ ok: false, paid: false, error: 'Payment gateway unavailable' })
   }
 }

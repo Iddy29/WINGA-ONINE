@@ -1,7 +1,8 @@
 import type { Channel } from './types'
+import { getAuthToken } from './account'
+import { getAdminPass } from './auth'
 
 export const CLVER_BASE = 'https://clver.store/api/dev'
-export const CLVER_DEFAULT_KEY = 'dev_pub_d6f14e5b75fc266a2f203bdfd7d04c8d'
 
 const KEY_STORAGE = 'clver_api_key'
 
@@ -38,36 +39,36 @@ export interface ClverStream {
 
 export function getClverKey(): string {
   try {
-    return localStorage.getItem(KEY_STORAGE) || CLVER_DEFAULT_KEY
+    return localStorage.getItem(KEY_STORAGE) || ''
   } catch {
-    return CLVER_DEFAULT_KEY
+    return ''
   }
 }
 
 export function setClverKey(key: string): void {
   try {
-    localStorage.setItem(KEY_STORAGE, key.trim())
+    const value = key.trim()
+    if (value) localStorage.setItem(KEY_STORAGE, value)
+    else localStorage.removeItem(KEY_STORAGE)
   } catch {
     // ignore storage failures (private mode etc.)
   }
 }
 
-async function clverFetch(path: string, key: string): Promise<Response> {
-  const url = `${CLVER_BASE}${path}`
-  let res = await fetch(url, { headers: { 'X-API-Key': key }, cache: 'no-store' })
-  if (res.status === 401) {
-    res = await fetch(url, { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store' })
-  }
-  if (res.status === 401 || res.status === 403) {
-    const sep = url.includes('?') ? '&' : '?'
-    res = await fetch(`${url}${sep}api_key=${encodeURIComponent(key)}`, { cache: 'no-store' })
-  }
-  return res
+function authHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {}
+  const token = getAuthToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  const adminPass = getAdminPass()
+  if (adminPass) headers['X-Admin-Pass'] = adminPass
+  return headers
 }
 
-export async function fetchClverChannels(apiKey?: string): Promise<ClverCatalog> {
-  const key = (apiKey ?? getClverKey()).trim()
-  const res = await clverFetch('/channels.php', key)
+export async function fetchClverChannels(_apiKey?: string): Promise<ClverCatalog> {
+  const res = await fetch('/api/custom-channels?clverCatalog=1', {
+    headers: authHeaders(),
+    cache: 'no-store',
+  })
   const data = await res.json().catch(() => null)
   if (!res.ok || !data || data.ok !== true) {
     throw new Error(data?.error || data?.message || `API returned HTTP ${res.status}`)
@@ -93,11 +94,13 @@ export function clverChannelId(url: string): string | null {
   }
 }
 
-export async function resolveClverStream(streamUrlOrId: string, apiKey?: string): Promise<ClverStream> {
-  const key = (apiKey ?? getClverKey()).trim()
+export async function resolveClverStream(streamUrlOrId: string, _apiKey?: string): Promise<ClverStream> {
   const id = isClverEndpoint(streamUrlOrId) ? clverChannelId(streamUrlOrId) : streamUrlOrId
   if (!id) throw new Error('Missing channel id')
-  const res = await clverFetch(`/stream.php?id=${encodeURIComponent(id)}`, key)
+  const res = await fetch(`/api/custom-channels?clverStream=${encodeURIComponent(id)}`, {
+    headers: authHeaders(),
+    cache: 'no-store',
+  })
   const data = await res.json().catch(() => null)
   if (!res.ok || !data || data.ok !== true || !data.stream?.playback_url) {
     throw new Error(data?.error || data?.message || `Stream API returned HTTP ${res.status}`)

@@ -62,12 +62,12 @@ export default function App() {
     setLoading(false)
   }
 
-  function handleAdminLogin(e: React.FormEvent) {
+  async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault()
-    if (login(user, pass)) {
+    setLoginError('')
+    if (await login(user, pass)) {
       createSession(pass)
       setAuthed(true)
-      setLoginError('')
     } else {
       setLoginError('Invalid username or password')
     }

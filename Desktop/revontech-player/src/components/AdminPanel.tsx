@@ -2,8 +2,8 @@ import { useState, useEffect, type FormEvent } from 'react'
 import { BarChart3, Bell, Check, ChevronLeft, ChevronRight, Globe, KeyRound, LayoutDashboard, LogOut, Menu, Pencil, Plus, Radio, RefreshCw, Search, Settings, Tag, Tv2, User, Users, X } from 'lucide-react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES, LINK_TYPES } from '../lib/types'
-import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
-import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE, CLVER_DEFAULT_KEY } from '../lib/clver'
+import { getChannels, addChannel, updateChannel, deleteChannel } from '../lib/api'
+import { fetchClverChannels, clverToChannel, getClverKey, setClverKey, CLVER_BASE } from '../lib/clver'
 import type { ClverCatalog, ClverChannel } from '../lib/clver'
 import { fetchAdminAccounts, adminActivateSubscription, adminDeactivateSubscription, adminSetUserBanned, adminCreateUser, fetchAdminPlans, saveAdminPlans } from '../lib/account'
 import type { AdminAccount, PlanSetting } from '../lib/account'
@@ -25,9 +25,6 @@ export default function AdminPanel({ onLogout }: Props) {
   const [channels, setChannels] = useState<Channel[]>([])
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<Channel | null>(null)
-  const [tokenInfo, setTokenInfoState] = useState(getTokenInfo())
-  const [manualToken, setManualTokenState] = useState('')
-  const [tokenMsg, setTokenMsg] = useState('')
   const [activeTab, setActiveTab] = useState<'dashboard' | 'channels' | 'api' | 'accounts' | 'pricing' | 'settings' | 'reports'>('dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(typeof window !== 'undefined' && window.innerWidth > 1024)
   const [pricingPlans, setPricingPlans] = useState<Record<string, PlanSetting>>({})
@@ -74,9 +71,6 @@ export default function AdminPanel({ onLogout }: Props) {
 
   useEffect(() => {
     loadChannels()
-    const stopRefresh = channelSource === 'cdn' ? startTokenRefresh() : () => {}
-    const interval = setInterval(() => setTokenInfoState(getTokenInfo()), 5000)
-    return () => { clearInterval(interval); stopRefresh() }
   }, [channelSource])
 
   useEffect(() => {
@@ -291,29 +285,14 @@ export default function AdminPanel({ onLogout }: Props) {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  function handleSetToken() {
-    if (!manualToken.trim()) return
-    const ok = setManualToken(manualToken.trim())
-    if (ok) {
-      setTokenMsg('Token set successfully')
-      setTokenInfoState(getTokenInfo())
-      setManualTokenState('')
-      setTimeout(() => setTokenMsg(''), 3000)
-    } else {
-      setTokenMsg('Invalid token format')
-      setTimeout(() => setTokenMsg(''), 3000)
-    }
-  }
-
   async function loadApiChannels() {
     const key = apiKey.trim()
-    if (!key) { setApiError('Enter an API key'); return }
     setApiLoading(true)
     setApiError('')
     setApiMsg('')
     try {
-      setClverKey(key)
-      const catalog = await fetchClverChannels(key)
+      if (key) setClverKey(key)
+      const catalog = await fetchClverChannels(key || undefined)
       setApiCatalog(catalog)
       setApiMsg(`API OK — ${catalog.total} channel${catalog.total === 1 ? '' : 's'} available`)
     } catch (e) {
@@ -365,10 +344,6 @@ export default function AdminPanel({ onLogout }: Props) {
   const pagedAccounts = filteredAccounts.slice((accountsSafePage - 1) * ACCOUNTS_PAGE_SIZE, accountsSafePage * ACCOUNTS_PAGE_SIZE)
   const accountsRangeStart = filteredAccounts.length === 0 ? 0 : (accountsSafePage - 1) * ACCOUNTS_PAGE_SIZE + 1
   const accountsRangeEnd = Math.min(accountsSafePage * ACCOUNTS_PAGE_SIZE, filteredAccounts.length)
-
-  const tokenCountdown = tokenInfo.expiresAt
-    ? Math.max(0, Math.round((tokenInfo.expiresAt.getTime() - Date.now()) / 60000))
-    : null
 
   return (
     <div className="admin-layout">
@@ -534,89 +509,24 @@ export default function AdminPanel({ onLogout }: Props) {
           <>
             <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6 mb-6">
               <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
-                <div className={`w-2.5 h-2.5 rounded-full ${tokenInfo.expired ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`} />
-                CDN Token Status
+                <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
+                Stream Security
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4 text-sm">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                 <div className="bg-[#16213F] rounded-xl p-3">
-                  <div className="text-xs text-[#A7B1CC] mb-1">Status</div>
-                  <div className={`text-lg font-bold ${tokenInfo.expired ? 'text-[#FF4D65]' : 'text-[#10D994]'}`}>
-                    {tokenInfo.expired ? 'EXPIRED' : 'ACTIVE'}
-                  </div>
+                  <div className="text-xs text-[#A7B1CC] mb-1">CDN Token</div>
+                  <div className="text-lg font-bold text-[#10D994]">Server-managed</div>
                 </div>
                 <div className="bg-[#16213F] rounded-xl p-3">
-                  <div className="text-xs text-[#A7B1CC] mb-1">Expires</div>
-                  <div className="text-sm text-white font-semibold">
-                    {tokenInfo.expiresAt ? tokenInfo.expiresAt.toLocaleString() : 'Unknown'}
-                  </div>
+                  <div className="text-xs text-[#A7B1CC] mb-1">Channel API Key</div>
+                  <div className="text-sm text-white font-semibold">Hidden on server</div>
                 </div>
                 <div className="bg-[#16213F] rounded-xl p-3">
-                  <div className="text-xs text-[#A7B1CC] mb-1">Time Left</div>
-                  <div className={`text-lg font-bold ${tokenCountdown !== null && tokenCountdown < 30 ? 'text-[#713BFF]' : 'text-white'}`}>
-                    {tokenCountdown !== null ? `${tokenCountdown} min` : 'N/A'}
-                  </div>
-                </div>
-                <div className="bg-[#16213F] rounded-xl p-3">
-                  <div className="text-xs text-[#A7B1CC] mb-1">IP</div>
-                  <div className="text-sm text-white font-mono">{tokenInfo.ip || 'No IP lock'}</div>
+                  <div className="text-xs text-[#A7B1CC] mb-1">Stream Proxy</div>
+                  <div className="text-sm text-white font-semibold">Login + paid access checked</div>
                 </div>
               </div>
-
-              {tokenCountdown !== null && tokenCountdown < 30 && !tokenInfo.expired && (
-                <div className="bg-yellow-900/50 border border-yellow-700 rounded-xl p-3 mb-4 text-sm text-[#713BFF]">
-                  Token expires in {tokenCountdown} minutes. Streams may stop soon. Paste a fresh token below or wait for auto-refresh.
-                </div>
-              )}
-
-              {tokenInfo.expired && (
-                <div className="bg-red-900/50 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">
-                  Token is EXPIRED. DRM channels will not work. Paste a fresh token below.
-                </div>
-              )}
-
-              {tokenInfo.token && (
-                <div className="mb-4 bg-[#16213F] rounded-xl p-3">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-[#A7B1CC]">Current Token</span>
-                    <button onClick={() => navigator.clipboard.writeText(tokenInfo.token!)}
-                      className="text-xs text-[#A7B1CC] hover:text-[#F8FAFF] transition-colors">Copy</button>
-                  </div>
-                  <div className="text-xs text-[#F8FAFF] font-mono break-all">{tokenInfo.token.slice(0, 80)}...</div>
-                </div>
-              )}
-
-              <div className="flex gap-3 items-start">
-                <input
-                  type="text"
-                  value={manualToken}
-                  onChange={(e) => setManualTokenState(e.target.value)}
-                  placeholder="Paste fresh cdntoken here..."
-                  className="flex-1 bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-[#75819E]"
-                />
-                <button
-                  onClick={handleSetToken}
-                  className="px-4 py-2 bg-[#713BFF] hover:bg-[#875CFF] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
-                >
-                  Set Token
-                </button>
-              </div>
-              {tokenMsg && <div className="mt-2 text-xs text-[#713BFF]">{tokenMsg}</div>}
-            </div>
-
-            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
-              <h2 className="text-lg font-bold mb-3">Token Source Info</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div className="bg-[#16213F] rounded-xl p-4">
-                  <div className="text-xs text-[#A7B1CC] mb-2">Firestore</div>
-                  <div className="text-xs text-[#F8FAFF] font-mono">revontech-6c62d/tokens</div>
-                  <div className="text-xs text-[#A7B1CC] mt-1">Auto-fetched every 60 seconds when CDN source is active</div>
-                </div>
-                <div className="bg-[#16213F] rounded-xl p-4">
-                  <div className="text-xs text-[#A7B1CC] mb-2">Fallback</div>
-                  <div className="text-xs text-[#F8FAFF] font-mono">embedded CDN channels</div>
-                  <div className="text-xs text-[#A7B1CC] mt-1">Used only when the CDN token source is selected</div>
-                </div>
-              </div>
+              <p className="mt-4 text-xs text-[#A7B1CC]">CDN tokens and channel API keys are stored only on the server and are never sent to the browser. Streams are only delivered to signed-in accounts, and paid channels require an active subscription.</p>
             </div>
           </>
         )}
@@ -790,7 +700,7 @@ export default function AdminPanel({ onLogout }: Props) {
                   type="text"
                   value={apiKey}
                   onChange={(e) => setApiKeyState(e.target.value)}
-                  placeholder="Paste API key (dev_pub_...)"
+                  placeholder="API key (optional — server key used automatically)"
                   className="flex-1 bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-[#75819E]"
                 />
                 <button
@@ -800,13 +710,7 @@ export default function AdminPanel({ onLogout }: Props) {
                 >
                   {apiLoading ? 'Connecting...' : 'Load API Channels'}
                 </button>
-                <button
-                  onClick={() => { setApiKeyState(CLVER_DEFAULT_KEY); setClverKey(CLVER_DEFAULT_KEY) }}
-                  className="px-3 py-2 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
-                  title="Use the default developer key"
-                >
-                  Use Default
-                </button>
+
               </div>
 
               {apiError && (

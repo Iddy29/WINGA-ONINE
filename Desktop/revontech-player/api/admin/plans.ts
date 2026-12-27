@@ -1,17 +1,14 @@
-import process from 'node:process'
 import { getPlans, savePlans } from '../_lib/auth.js'
-
-function isAdmin(req: any): boolean {
-  const supplied = String(req.headers['x-admin-pass'] || '')
-  return supplied === (process.env.ADMIN_PASSWORD || 'kitonga2025')
-}
+import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse, isAdmin } from '../_lib/security.js'
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Pass')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  applyApiHeaders(res)
+  setCors(req, res, 'GET, POST, OPTIONS')
   if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' })
 
+  const authLimit = rateLimit(req, 'admin-auth', 20, 5 * 60 * 1000)
+  if (!authLimit.ok) return rateLimitResponse(res, authLimit.retryAfter)
   if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' })
 
   try {
@@ -20,14 +17,11 @@ export default async function handler(req: any, res: any) {
       return res.json({ ok: true, plans })
     }
 
-    if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
-      await savePlans(body.plans || body)
-      return res.json({ ok: true, plans: await getPlans() })
-    }
-
-    return res.status(405).json({ ok: false, error: 'Method not allowed' })
-  } catch (e: any) {
-    return res.status(500).json({ ok: false, error: e?.message || 'Could not update plans' })
+    const body = parseBody(req)
+    if (!body) return res.status(400).json({ ok: false, error: 'Invalid request' })
+    await savePlans(body.plans || body)
+    return res.json({ ok: true, plans: await getPlans() })
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Could not update plans' })
   }
 }

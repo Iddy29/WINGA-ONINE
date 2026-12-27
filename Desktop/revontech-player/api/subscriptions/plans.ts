@@ -1,11 +1,14 @@
 import { getPlans, effectivePrice } from '../_lib/auth.js'
+import { applyApiHeaders, setCors, rateLimit, rateLimitResponse } from '../_lib/security.js'
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
+  applyApiHeaders(res)
+  setCors(req, res, 'GET, OPTIONS', 'Content-Type')
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'Method not allowed' })
+
+  const limit = rateLimit(req, 'plans', 120, 60 * 1000)
+  if (!limit.ok) return rateLimitResponse(res, limit.retryAfter)
 
   try {
     const plans = await getPlans()
@@ -18,7 +21,7 @@ export default async function handler(req: any, res: any) {
       price: effectivePrice(plan),
     }))
     return res.json({ ok: true, plans: list })
-  } catch (e: any) {
-    return res.status(500).json({ ok: false, error: e?.message || 'Could not load plans' })
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Could not load plans' })
   }
 }

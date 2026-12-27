@@ -1,5 +1,7 @@
+import crypto from 'node:crypto'
 import process from 'node:process'
 import { bearerToken, verifyToken, saveOrder, getUser, getPlans, effectivePrice } from '../_lib/auth.js'
+import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse, cleanText } from '../_lib/security.js'
 
 const NETWORK_LABELS: Record<string, string> = {
   mpesa: 'M-Pesa',
@@ -10,7 +12,7 @@ const NETWORK_LABELS: Record<string, string> = {
 
 const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
 
-function normalizePhone(input: string): string | null {
+function normalizePhone(input: unknown): string | null {
   const digits = String(input || '').replace(/\D/g, '')
   let msisdn = digits
   if (msisdn.startsWith('0') && msisdn.length === 10) msisdn = `255${msisdn.slice(1)}`
@@ -20,17 +22,21 @@ function normalizePhone(input: string): string | null {
 }
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  applyApiHeaders(res)
+  setCors(req, res, 'POST, OPTIONS', 'Content-Type, Authorization')
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' })
 
   const payload = verifyToken(bearerToken(req.headers))
   if (!payload) return res.status(401).json({ ok: false, error: 'Please sign in first' })
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {})
-  const planId = String(body.plan || '')
+  const limit = rateLimit(req, 'order-create', 10, 10 * 60 * 1000, payload.email)
+  if (!limit.ok) return rateLimitResponse(res, limit.retryAfter)
+
+  const body = parseBody(req)
+  if (!body) return res.status(400).json({ ok: false, error: 'Invalid request' })
+
+  const planId = cleanText(body.plan, 20)
   const phone = normalizePhone(body.phone)
   const plans = await getPlans()
   const plan = plans[planId]
@@ -38,9 +44,10 @@ export default async function handler(req: any, res: any) {
   if (!phone) return res.status(400).json({ ok: false, error: 'Enter a valid Tanzanian phone number, e.g. 0712 345 678' })
 
   const amount = effectivePrice(plan)
-  const network = String(body.network || '')
+  const network = cleanText(body.network, 20).toLowerCase()
+  if (network && !NETWORK_LABELS[network]) return res.status(400).json({ ok: false, error: 'Invalid payment network' })
   const networkLabel = NETWORK_LABELS[network] || ''
-  const orderId = `winga_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  const orderId = `winga_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`
   const baseOrder = {
     email: payload.email,
     plan: planId,
@@ -56,7 +63,7 @@ export default async function handler(req: any, res: any) {
   const userId = process.env.DSN_USER_ID
   if (!apiKey || !userId) {
     if (process.env.PAYMENTS_DEMO === '1') {
-      const demoId = `demo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      const demoId = `demo_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`
       await saveOrder(demoId, { ...baseOrder, orderId: demoId, demo: true })
       return res.json({
         ok: true,
@@ -67,15 +74,12 @@ export default async function handler(req: any, res: any) {
         message: 'Demo mode: payment will be simulated.',
       })
     }
-    return res.status(503).json({
-      ok: false,
-      error: 'Mobile money is not configured yet. Set DSN_API_KEY and DSN_USER_ID.',
-    })
+    return res.status(503).json({ ok: false, error: 'Mobile money is not configured yet. Please try again later.' })
   }
 
   try {
     const user = await getUser(payload.email).catch(() => null)
-    const customerName = user?.name || payload.email.split('@')[0] || 'Kitonga TV Customer'
+    const customerName = cleanText(user?.name || payload.email.split('@')[0] || 'Kitonga TV Customer', 80)
     const description = `Kitonga TV - ${plan.label} subscription${networkLabel ? ` (${networkLabel})` : ''}`
 
     const response = await fetch(`${DSN_BASE}/collect`, {
@@ -97,7 +101,7 @@ export default async function handler(req: any, res: any) {
     if (!response.ok || !data || data.status !== 'success' || !data.order_id) {
       return res.status(502).json({
         ok: false,
-        error: data?.message || data?.error || data?.description || 'Could not start the mobile money payment',
+        error: 'Could not start the mobile money payment. Please try again.',
       })
     }
 
@@ -118,9 +122,9 @@ export default async function handler(req: any, res: any) {
       amount,
       days: plan.days,
       paymentStatus: data.payment_status || 'processing',
-      message: data.message || 'Check your phone to approve the payment.',
+      message: 'Check your phone to approve the payment.',
     })
-  } catch (e: any) {
-    return res.status(502).json({ ok: false, error: e?.message || 'Payment gateway unavailable' })
+  } catch {
+    return res.status(502).json({ ok: false, error: 'Payment gateway unavailable. Please try again.' })
   }
 }

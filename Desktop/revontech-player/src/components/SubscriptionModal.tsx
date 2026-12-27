@@ -79,6 +79,22 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
     subscribedRef.current(sub)
   }
 
+  const nextUpgrade: { id: PlanId; label: string } | null = plan === 'day'
+    ? { id: 'week', label: 'Week' }
+    : plan === 'week'
+      ? { id: 'month', label: 'Month' }
+      : null
+
+  function startUpgrade(target: PlanId) {
+    setPlan(target)
+    setOrderId(null)
+    setDemo(false)
+    setError('')
+    setSlow(false)
+    setLoading(false)
+    setStage('form')
+  }
+
   function closeModal() {
     if (stage === 'pending' && loading) return
     setStage('form'); setOrderId(null); setDemo(false); setError(''); setLoading(false); setNetwork(null); setPhone(''); setSlow(false); onClose()
@@ -87,7 +103,12 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   useEffect(() => {
     if (!open) return
     const currentActive = !!currentSubscription && currentSubscription.status === 'SUCCESS' && currentSubscription.expiresAt > Date.now()
-    if (currentActive) return
+    if (currentActive) {
+      const currentPlan = isPlanId(currentSubscription!.plan) ? currentSubscription!.plan : null
+      if (currentPlan === 'day') setPlan('week')
+      else if (currentPlan === 'week' || currentPlan === 'month') setPlan('month')
+      return
+    }
     let cancelled = false
     syncSubscriptionStatus().then((result) => {
       if (cancelled || !result || !result.ok) return
@@ -394,8 +415,20 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
           <div className="sub-status">
             <div className="sub-status-success"><Check size={30} /></div>
             <h3 className="sub-status-title">Subscription active</h3>
-            <p className="sub-status-desc">Your {selectedPlan.label} plan is now active. Enjoy all premium channels.</p>
-            <button onClick={closeModal} className="sub-pay-btn">Start watching</button>
+            <p className="sub-status-desc">
+              Your {selectedPlan.label} plan is now active. Enjoy all premium channels.
+              {nextUpgrade && ` Upgrade to ${nextUpgrade.label} for more days and keep watching longer.`}
+            </p>
+            {nextUpgrade ? (
+              <div className="sub-status-actions">
+                <button onClick={() => startUpgrade(nextUpgrade.id)} className="sub-pay-btn small">
+                  Upgrade to {nextUpgrade.label}
+                </button>
+                <button onClick={closeModal} className="sub-close-btn">Start watching</button>
+              </div>
+            ) : (
+              <button onClick={closeModal} className="sub-pay-btn">Start watching</button>
+            )}
           </div>
         )}
       </div>

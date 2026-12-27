@@ -29,6 +29,7 @@ export default function App() {
   const subscribed = !!subscription && subscription.expiresAt > Date.now()
   const daysLeft = subscription ? Math.max(0, Math.ceil((subscription.expiresAt - Date.now()) / 86400000)) : 0
   const pendingPayment = !!subscription && subscription.status === 'PENDING_APPROVAL' && subscription.expiresAt <= Date.now()
+  const upgradeName = subscribed ? (subscription?.plan === 'day' ? 'Week' : subscription?.plan === 'week' ? 'Month' : '') : ''
 
   useEffect(() => {
     let cancelled = false
@@ -285,6 +286,7 @@ export default function App() {
         userEmail={account.email}
         daysLeft={daysLeft}
         subscribed={subscribed}
+        plan={subscription?.plan}
       />
 
       <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full border border-[#2a2b30] bg-[#0d0e11] py-1.5 pl-4 pr-1.5 text-xs text-[#92939a] shadow-lg" style={{ fontFamily: 'Poppins, sans-serif' }}>
@@ -302,7 +304,7 @@ export default function App() {
         className="fixed bottom-5 right-5 z-40 rounded-full bg-[#e5573f] px-5 py-2.5 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#f0634a]"
         style={{ fontFamily: 'Poppins, sans-serif', boxShadow: '0 4px 16px rgba(229,87,63,.35)' }}
       >
-        {pendingPayment ? 'Payment pending' : subscribed ? `Premium · ${daysLeft}d left` : 'Subscribe'}
+        {pendingPayment ? 'Payment pending' : subscribed ? (upgradeName ? `Upgrade to ${upgradeName}` : `Premium · ${daysLeft}d left`) : 'Subscribe'}
       </button>
 
       <SubscriptionModal

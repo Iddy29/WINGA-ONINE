@@ -14,6 +14,7 @@ interface Props {
   userEmail?: string
   daysLeft?: number
   subscribed?: boolean
+  plan?: string
 }
 
 const sidebarCategories = [
@@ -46,7 +47,8 @@ function ChannelCard({ ch, onPlay }: { ch: Channel; onPlay: (ch: Channel) => voi
   )
 }
 
-export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, daysLeft, subscribed }: Props) {
+export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, daysLeft, subscribed, plan }: Props) {
+  const upgradeName = plan === 'day' ? 'Week' : plan === 'week' ? 'Month' : ''
   const [search, setSearch] = useState('')
   const [activeNav, setActiveNav] = useState('all')
   const [activePill, setActivePill] = useState('All')
@@ -104,10 +106,17 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
           <div className="sidebar-premium-card">
             <Crown size={20} className="sidebar-premium-icon" />
             {subscribed ? (
-              <>
-                <p className="sidebar-premium-title">Premium Active</p>
-                <p className="sidebar-premium-desc">{daysLeft} days remaining</p>
-              </>
+              upgradeName ? (
+                <>
+                  <p className="sidebar-premium-title">Upgrade to {upgradeName}</p>
+                  <p className="sidebar-premium-desc">{daysLeft} days remaining · get more days</p>
+                </>
+              ) : (
+                <>
+                  <p className="sidebar-premium-title">Premium Active</p>
+                  <p className="sidebar-premium-desc">{daysLeft} days remaining</p>
+                </>
+              )
             ) : (
               <>
                 <p className="sidebar-premium-title">Upgrade to Premium</p>
@@ -115,7 +124,7 @@ export default function ChannelGrid({ channels, onPlay, onSubscribe, userEmail, 
               </>
             )}
             <button className="sidebar-upgrade-btn" onClick={onSubscribe}>
-              <Sparkles size={13} /> {subscribed ? 'Extend' : 'Upgrade Now'}
+              <Sparkles size={13} /> {subscribed ? (upgradeName ? `Upgrade to ${upgradeName}` : 'Extend') : 'Upgrade Now'}
             </button>
           </div>
 

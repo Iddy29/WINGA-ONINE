@@ -157,7 +157,7 @@ export async function adminSetUserBanned(adminPass: string, email: string, banne
 }
 
 export async function adminCreateUser(adminPass: string, email: string, password: string, name: string): Promise<void> {
-  const res = await fetch('/api/admin/users', {
+  const res = await fetch('/api/admin/accounts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': adminPass },
     body: JSON.stringify({ email, password, name }),

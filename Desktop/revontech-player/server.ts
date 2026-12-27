@@ -246,7 +246,7 @@ app.post('/api/admin/ban', async (req: any, res: any) => {
   }
 })
 
-app.post('/api/admin/users', async (req: any, res: any) => {
+app.post('/api/admin/accounts', async (req: any, res: any) => {
   const supplied = String(req.headers['x-admin-pass'] || '')
   const expected = process.env.ADMIN_PASSWORD || 'kitonga2025'
   if (supplied !== expected) return res.status(401).json({ ok: false, error: 'Unauthorized' })

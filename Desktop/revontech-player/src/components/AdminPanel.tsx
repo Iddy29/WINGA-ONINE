@@ -45,7 +45,7 @@ export default function AdminPanel({ onLogout }: Props) {
   const [addingAccount, setAddingAccount] = useState(false)
   const [addAccountForm, setAddAccountForm] = useState({ email: '', name: '', password: '' })
   const [addAccountError, setAddAccountError] = useState('')
-  const ACCOUNTS_PAGE_SIZE = 8
+  const ACCOUNTS_PAGE_SIZE = 100
   const [accountStats, setAccountStats] = useState({ total: 0, paid: 0, active: 0 })
   const [activatingEmail, setActivatingEmail] = useState('')
   const [activationMsg, setActivationMsg] = useState('')
@@ -353,6 +353,15 @@ export default function AdminPanel({ onLogout }: Props) {
     const matchesSearch = ch.name.toLowerCase().includes(apiSearch.trim().toLowerCase())
     return matchesCategory && matchesSearch
   })
+  const accountFilterCounts = {
+    all: accounts.length,
+    paid: accounts.filter((a) => !!a.subscription).length,
+    active: accounts.filter((a) => a.active).length,
+    pending: accounts.filter((a) => {
+      const status = a.subscription?.status || ''
+      return status === 'PENDING_APPROVAL' || status === 'PENDING'
+    }).length,
+  }
   const filteredAccounts = accounts.filter((account) => {
     const q = accountsSearch.trim().toLowerCase()
     const matchesSearch = !q
@@ -881,7 +890,7 @@ export default function AdminPanel({ onLogout }: Props) {
               <div className="flex flex-col xl:flex-row xl:items-center gap-3 mb-4">
                 <div className="flex-1 min-w-0">
                   <h3 className="text-[17px] font-semibold text-white">Accounts &amp; Subscriptions</h3>
-                  <p className="text-xs text-[#A7B1CC] mt-0.5">Every registered user and their payment plan. Online payments are verified automatically; use manual verification only when a customer paid but was not auto-confirmed or when the admin adds a package. The admin account is not listed.</p>
+                  <p className="text-xs text-[#A7B1CC] mt-0.5">All {accounts.length} registered user{accounts.length === 1 ? '' : 's'} and their payment plans. Online payments are verified automatically; use manual verification only when a customer paid but was not auto-confirmed or when the admin adds a package. The admin account is not listed.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex gap-1 rounded-[10px] bg-[#070B18] p-1">
@@ -891,7 +900,7 @@ export default function AdminPanel({ onLogout }: Props) {
                         onClick={() => setAccountsFilter(filter)}
                         className={`px-4 h-11 rounded-[10px] text-[13px] font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#713BFF] text-white' : 'text-[#A7B1CC] hover:text-white'}`}
                       >
-                        {filter}
+                        {filter} ({accountFilterCounts[filter]})
                       </button>
                     ))}
                   </div>

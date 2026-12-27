@@ -287,7 +287,7 @@ export default function AdminPanel({ onLogout }: Props) {
     : null
 
   return (
-    <div className="min-h-screen bg-[#05070D] text-white">
+    <div className="min-h-screen text-white bg-[radial-gradient(1200px_600px_at_50%_-100px,#0E1524_0%,#070A12_55%,#05070D_100%)]">
       <header className="sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-xl border-b border-[#1A2235]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -313,28 +313,28 @@ export default function AdminPanel({ onLogout }: Props) {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#3B82F6] bg-[#0D1220] p-4">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Channels</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#FFD400]"><Tv2 size={15} /></span>
             </div>
             <p className="mt-2 text-2xl font-extrabold text-white">{channels.length}</p>
           </div>
-          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#8B5CF6] bg-[#0D1220] p-4">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Accounts</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#8893A5]"><Users size={15} /></span>
             </div>
             <p className="mt-2 text-2xl font-extrabold text-white">{accountStats.total}</p>
           </div>
-          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#FFD400] bg-[#0D1220] p-4">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Paid accounts</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#FFD400]"><Tag size={15} /></span>
             </div>
             <p className="mt-2 text-2xl font-extrabold text-[#FFD400]">{accountStats.paid}</p>
           </div>
-          <div className="rounded-2xl border border-[#1A2235] bg-[#0D1220] p-4">
+          <div className="rounded-2xl border border-[#1A2235] border-t-2 border-t-[#22C55E] bg-[#0D1220] p-4">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8893A5]">Active subs</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#131A2B] text-[#22C55E]"><KeyRound size={15} /></span>
@@ -343,7 +343,7 @@ export default function AdminPanel({ onLogout }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#1A2235] bg-[#0D1220] p-3">
+        <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#1A2235] border-l-4 border-l-[#FFD400] bg-[#0D1220] p-3">
           <span className="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[#8893A5]"><Radio size={14} /> Channel source</span>
           <div className="flex gap-1 rounded-xl bg-[#05070D] p-1">
             <button
@@ -366,7 +366,7 @@ export default function AdminPanel({ onLogout }: Props) {
           </span>
         </div>
 
-        <div className="flex gap-1.5 mb-6 overflow-x-auto pb-1 scrollbar-none rounded-2xl border border-[#1A2235] bg-[#0D1220] p-1.5">
+        <div className="flex gap-1.5 mb-6 overflow-x-auto pb-1 scrollbar-none rounded-2xl border border-[#1A2235] border-l-4 border-l-[#3B82F6] bg-[#0D1220] p-1.5">
           {([
             { id: 'token', label: 'Token Dashboard', icon: KeyRound },
             { id: 'channels', label: 'Channel Manager', icon: Tv2 },

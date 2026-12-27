@@ -65,14 +65,38 @@ export interface CreateOrderResult {
   error?: string
 }
 
+export interface PendingOrderInfo {
+  orderId: string
+  plan: PlanId
+  phone?: string
+  amount?: number
+  network?: string
+  createdAt?: number
+}
+
 export interface OrderStatusResult {
   ok: boolean
   paid: boolean
   pendingApproval?: boolean
+  processing?: boolean
   failed?: boolean
   status?: string
   expiresAt?: number
   error?: string
+  orderId?: string
+  plan?: PlanId
+  phone?: string
+  amount?: number
+  pendingOrder?: PendingOrderInfo
+  subscription?: {
+    plan?: string
+    phone?: string
+    orderId?: string
+    startedAt?: number
+    expiresAt?: number
+    status?: string
+    amount?: number
+  }
 }
 
 export function formatTZS(amount: number): string {
@@ -151,6 +175,18 @@ export async function checkSubscriptionOrder(orderId: string, plan: PlanId, subm
       Authorization: `Bearer ${getAuthToken() || ''}`,
     },
     body: JSON.stringify({ orderId, plan, ...(submitForReview ? { submitForReview: true } : {}) }),
+  })
+  return (await res.json().catch(() => ({ ok: false, paid: false }))) as OrderStatusResult
+}
+
+export async function syncSubscriptionStatus(): Promise<OrderStatusResult> {
+  const res = await fetch('/api/subscriptions/status', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAuthToken() || ''}`,
+    },
+    body: JSON.stringify({ sync: true }),
   })
   return (await res.json().catch(() => ({ ok: false, paid: false }))) as OrderStatusResult
 }

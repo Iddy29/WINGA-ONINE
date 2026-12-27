@@ -1,4 +1,4 @@
-import { getPlans, effectivePrice, activateSubscriptionForEmail, deactivateSubscription, isValidEmail, normalizeEmail } from '../_lib/auth.js'
+import { getPlans, effectivePrice, activateSubscriptionForEmail, deactivateSubscription, clearPendingOrder, isValidEmail, normalizeEmail } from '../_lib/auth.js'
 import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse, isAdmin, cleanText } from '../_lib/security.js'
 
 export default async function handler(req: any, res: any) {
@@ -32,6 +32,7 @@ export default async function handler(req: any, res: any) {
       days: plan.days,
       phone: cleanText(body.phone || '', 20),
     })
+    try { await clearPendingOrder(email) } catch { /* ignore */ }
     return res.json({ ok: true, subscription })
   } catch {
     return res.status(400).json({ ok: false, error: 'Could not update subscription' })

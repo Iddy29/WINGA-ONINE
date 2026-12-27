@@ -8,17 +8,23 @@ import {
   saveSubscription,
   createSubscriptionOrder,
   checkSubscriptionOrder,
+  syncSubscriptionStatus,
   type ActiveSubscription,
   type PlanId,
   type LivePlan,
 } from '../lib/subscription'
-import { fetchMe } from '../lib/account'
+import type { AccountSubscription } from '../lib/account'
 
 interface Props {
   open: boolean
   onClose: () => void
   onSubscribed: (sub: ActiveSubscription) => void
   channelName?: string
+  currentSubscription?: AccountSubscription | null
+}
+
+function isPlanId(value: unknown): value is PlanId {
+  return value === 'day' || value === 'week' || value === 'month'
 }
 
 type Stage = 'form' | 'pending' | 'awaiting' | 'success'
@@ -31,7 +37,7 @@ const NETWORKS: { id: NetworkId; label: string; color: string; logo: string }[] 
   { id: 'halotel', label: 'Halotel', color: '#FF6600', logo: '/payment-logos/halotel.png' },
 ]
 
-export default function SubscriptionModal({ open, onClose, onSubscribed, channelName }: Props) {
+export default function SubscriptionModal({ open, onClose, onSubscribed, channelName, currentSubscription }: Props) {
   const [plan, setPlan] = useState<PlanId>('week')
   const [network, setNetwork] = useState<NetworkId | null>(null)
   const [phone, setPhone] = useState('')
@@ -58,21 +64,91 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   const selectedPlan = displayPlans.find((p) => p.id === plan) ?? displayPlans[1] ?? displayPlans[0]
   const selectedNetwork = NETWORKS.find((n) => n.id === network)
 
+  function applySuccess(planId: PlanId, phoneVal: string, orderIdVal: string, expiresAtVal: number, startedAtVal?: number) {
+    const sub: ActiveSubscription = {
+      plan: planId,
+      phone: normalizePhone(phoneVal) || phoneVal,
+      orderId: orderIdVal || 'active',
+      startedAt: startedAtVal || Date.now(),
+      expiresAt: expiresAtVal,
+    }
+    saveSubscription(sub)
+    setPlan(planId)
+    setOrderId(orderIdVal || null)
+    setStage('success')
+    subscribedRef.current(sub)
+  }
+
   function closeModal() {
     if (stage === 'pending' && loading) return
     setStage('form'); setOrderId(null); setDemo(false); setError(''); setLoading(false); setNetwork(null); setPhone(''); setSlow(false); onClose()
   }
 
   useEffect(() => {
+    if (!open) return
+    const currentActive = !!currentSubscription && currentSubscription.status === 'SUCCESS' && currentSubscription.expiresAt > Date.now()
+    if (currentActive) return
+    let cancelled = false
+    syncSubscriptionStatus().then((result) => {
+      if (cancelled || !result || !result.ok) return
+      if (result.paid && result.expiresAt) {
+        const nextPlan: PlanId = isPlanId(result.plan)
+          ? result.plan
+          : isPlanId(result.subscription?.plan)
+            ? result.subscription!.plan as PlanId
+            : plan
+        applySuccess(
+          nextPlan,
+          result.phone || result.subscription?.phone || phone || '',
+          result.orderId || result.subscription?.orderId || 'active',
+          result.expiresAt,
+          result.subscription?.startedAt,
+        )
+        return
+      }
+      if (result.pendingApproval) {
+        if (isPlanId(result.plan)) setPlan(result.plan)
+        if (result.orderId) setOrderId(result.orderId)
+        if (result.phone) setPhone(result.phone)
+        setError('')
+        setStage('awaiting')
+        return
+      }
+      if (result.processing && result.pendingOrder) {
+        const info = result.pendingOrder
+        if (isPlanId(info.plan)) setPlan(info.plan)
+        setOrderId(info.orderId)
+        if (info.phone) setPhone(info.phone)
+        setDemo(info.orderId.startsWith('demo_'))
+        setError('')
+        setSlow(false)
+        setStage('pending')
+      }
+    }).catch(() => {})
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  useEffect(() => {
+    if (!open || stage !== 'awaiting' || !currentSubscription) return
+    if (currentSubscription.status === 'SUCCESS' && currentSubscription.expiresAt > Date.now()) {
+      const nextPlan: PlanId = isPlanId(currentSubscription.plan) ? currentSubscription.plan : plan
+      applySuccess(
+        nextPlan,
+        currentSubscription.phone || phone,
+        currentSubscription.orderId || orderId || 'active',
+        currentSubscription.expiresAt,
+        currentSubscription.startedAt,
+      )
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, stage, currentSubscription?.status, currentSubscription?.expiresAt])
+
+  useEffect(() => {
     if (stage !== 'pending' || !orderId) return
     let cancelled = false; let attempts = 0; let timer = 0; let autoSubmitted = false
     const succeed = (expiresAt?: number) => {
-      const sub: ActiveSubscription = {
-        plan, phone: normalizePhone(phone) || phone, orderId,
-        startedAt: Date.now(),
-        expiresAt: expiresAt || Date.now() + selectedPlan.days * 86400000,
-      }
-      saveSubscription(sub); setStage('success'); subscribedRef.current(sub)
+      applySuccess(plan, phone, orderId, expiresAt || Date.now() + selectedPlan.days * 86400000)
     }
     const tick = async () => {
       if (cancelled) return
@@ -138,12 +214,8 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
       }
       if (result.ok && result.pendingApproval) { setStage('awaiting'); return }
       if (result.ok && result.paid) {
-        const sub: ActiveSubscription = {
-          plan, phone: normalizePhone(phone) || phone, orderId,
-          startedAt: Date.now(),
-          expiresAt: result.expiresAt || Date.now() + selectedPlan.days * 86400000,
-        }
-        saveSubscription(sub); setStage('success'); subscribedRef.current(sub); return
+        applySuccess(plan, phone, orderId || 'active', result.expiresAt || Date.now() + selectedPlan.days * 86400000)
+        return
       }
       setError(result.error || 'Could not submit payment for approval. Please try again.')
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
@@ -153,15 +225,25 @@ export default function SubscriptionModal({ open, onClose, onSubscribed, channel
   async function handleCheckApproval() {
     setLoading(true); setError('')
     try {
-      const me = await fetchMe()
-      const sub = me?.subscription
-      if (sub && sub.expiresAt > Date.now()) {
-        const active: ActiveSubscription = {
-          plan: sub.plan as PlanId, phone: sub.phone, orderId: sub.orderId,
-          startedAt: sub.startedAt, expiresAt: sub.expiresAt,
-        }
-        saveSubscription(active); setStage('success'); subscribedRef.current(active)
-      } else { setError('Not approved yet. Please wait for the admin to confirm your payment.') }
+      const result = await syncSubscriptionStatus()
+      if (result.ok && result.paid && result.expiresAt) {
+        const nextPlan: PlanId = isPlanId(result.plan)
+          ? result.plan
+          : isPlanId(result.subscription?.plan)
+            ? result.subscription!.plan as PlanId
+            : plan
+        applySuccess(
+          nextPlan,
+          result.phone || result.subscription?.phone || phone,
+          result.orderId || result.subscription?.orderId || orderId || 'active',
+          result.expiresAt,
+          result.subscription?.startedAt,
+        )
+      } else if (result.ok && result.failed) {
+        setError(result.error || 'Payment failed. Please try again.')
+      } else {
+        setError('Not approved yet. Please wait while we verify your payment.')
+      }
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
     finally { setLoading(false) }
   }

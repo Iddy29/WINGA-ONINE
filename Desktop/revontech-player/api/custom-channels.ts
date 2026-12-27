@@ -56,7 +56,9 @@ async function activeSubscriber(req: any): Promise<{ email: string } | null> {
     const user = await getUser(payload.email)
     if (!user || user.banned) return null
     const sub = await getSubscription(payload.email)
-    const active = !!sub && sub.status === 'SUCCESS' && sub.expiresAt > Date.now()
+    const active = !!sub
+      && (sub.status === 'SUCCESS' || sub.status === 'PENDING_APPROVAL')
+      && sub.expiresAt > Date.now()
     return active ? { email: payload.email } : null
   } catch {
     return null

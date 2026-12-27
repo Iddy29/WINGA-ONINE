@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import process from 'node:process'
-import { bearerToken, verifyToken, saveOrder, getUser, getPlans, effectivePrice } from '../_lib/auth.js'
+import { bearerToken, verifyToken, saveOrder, savePendingOrder, getUser, getPlans, effectivePrice } from '../_lib/auth.js'
 import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse, cleanText } from '../_lib/security.js'
 
 const NETWORK_LABELS: Record<string, string> = {
@@ -65,6 +65,17 @@ export default async function handler(req: any, res: any) {
     if (process.env.PAYMENTS_DEMO === '1') {
       const demoId = `demo_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`
       await saveOrder(demoId, { ...baseOrder, orderId: demoId, demo: true })
+      try {
+        await savePendingOrder(payload.email, {
+          orderId: demoId,
+          plan: planId,
+          phone,
+          amount,
+          network,
+          demo: true,
+          createdAt: baseOrder.createdAt,
+        })
+      } catch { /* keep order as-is */ }
       return res.json({
         ok: true,
         demo: true,
@@ -114,6 +125,17 @@ export default async function handler(req: any, res: any) {
       dsnStatus: data.payment_status || 'processing',
       status: 'PROCESSING',
     })
+    try {
+      await savePendingOrder(payload.email, {
+        orderId: dsnOrderId,
+        plan: planId,
+        phone,
+        amount,
+        network,
+        demo: false,
+        createdAt: baseOrder.createdAt,
+      })
+    } catch { /* keep order as-is */ }
 
     return res.json({
       ok: true,

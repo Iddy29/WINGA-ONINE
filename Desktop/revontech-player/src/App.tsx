@@ -9,6 +9,7 @@ import type { AccountState, AccountSubscription, AccountUser } from './lib/accou
 import { fetchMe, logoutUser } from './lib/account'
 import { getChannels } from './lib/api'
 import { isLoggedIn, login, createSession, logout } from './lib/auth'
+import { syncSubscriptionStatus, type ActiveSubscription } from './lib/subscription'
 
 export default function App() {
   const [channels, setChannels] = useState<Channel[]>([])
@@ -27,6 +28,7 @@ export default function App() {
 
   const subscribed = !!subscription && subscription.expiresAt > Date.now()
   const daysLeft = subscription ? Math.max(0, Math.ceil((subscription.expiresAt - Date.now()) / 86400000)) : 0
+  const pendingPayment = !!subscription && subscription.status === 'PENDING_APPROVAL' && subscription.expiresAt <= Date.now()
 
   useEffect(() => {
     let cancelled = false
@@ -44,7 +46,10 @@ export default function App() {
         setSubscription(me.subscription)
       }
       setAccountLoading(false)
-      if (me) loadChannels()
+      if (me) {
+        loadChannels()
+        syncAccount().catch(() => {})
+      }
     }
 
     bootstrap()
@@ -77,6 +82,8 @@ export default function App() {
     setAccount(state.user)
     setSubscription(state.subscription)
     loadChannels()
+    refreshAccount().catch(() => {})
+    syncAccount().catch(() => {})
   }
 
   async function refreshAccount() {
@@ -86,6 +93,81 @@ export default function App() {
       setSubscription(me.subscription)
     }
   }
+
+  async function syncAccount() {
+    try {
+      const res = await syncSubscriptionStatus()
+      if (!res || !res.ok) return
+      if (res.paid && res.expiresAt) {
+        setSubscription((prev) => ({
+          plan: res.plan || prev?.plan || 'week',
+          phone: res.phone || res.subscription?.phone || prev?.phone || '',
+          orderId: res.orderId || res.subscription?.orderId || prev?.orderId || 'active',
+          amount: res.amount || res.subscription?.amount || prev?.amount || 0,
+          startedAt: res.subscription?.startedAt || prev?.startedAt || Date.now(),
+          expiresAt: res.expiresAt!,
+          status: 'SUCCESS',
+          updatedAt: Date.now(),
+          ...(prev?.previousExpiresAt ? { previousExpiresAt: prev.previousExpiresAt } : {}),
+        }))
+        return
+      }
+      if (res.pendingApproval) {
+        setSubscription((prev) => {
+          if (prev && prev.status === 'PENDING_APPROVAL' && prev.expiresAt > Date.now()) return prev
+          return {
+            plan: res.plan || prev?.plan || 'week',
+            phone: res.phone || prev?.phone || '',
+            orderId: res.orderId || prev?.orderId || '',
+            amount: res.amount || prev?.amount || 0,
+            startedAt: prev?.startedAt || Date.now(),
+            expiresAt: res.expiresAt || prev?.expiresAt || 0,
+            status: 'PENDING_APPROVAL',
+            updatedAt: Date.now(),
+            ...(prev?.previousExpiresAt ? { previousExpiresAt: prev.previousExpiresAt } : {}),
+          }
+        })
+      }
+    } catch {
+      // ignore sync failures
+    }
+  }
+
+  function handleSubscribed(sub: ActiveSubscription) {
+    setSubscription((prev) => ({
+      plan: sub.plan,
+      phone: sub.phone,
+      orderId: sub.orderId,
+      amount: prev?.amount || 0,
+      startedAt: sub.startedAt,
+      expiresAt: sub.expiresAt,
+      status: 'SUCCESS',
+      updatedAt: Date.now(),
+      ...(prev?.previousExpiresAt ? { previousExpiresAt: prev.previousExpiresAt } : {}),
+    }))
+    refreshAccount().catch(() => {})
+  }
+
+  useEffect(() => {
+    if (!account) return
+    const refresh = () => { syncAccount().catch(() => {}) }
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.email])
+
+  useEffect(() => {
+    if (!account) return
+    if (!subscription || subscription.status !== 'PENDING_APPROVAL' || subscription.expiresAt > Date.now()) return
+    const id = window.setInterval(() => { syncAccount().catch(() => {}) }, 10000)
+    return () => window.clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.email, subscription?.status, subscription?.expiresAt])
 
   function handleUserLogout() {
     logoutUser()
@@ -112,6 +194,8 @@ export default function App() {
     if (channel && active) {
       setActiveChannel(channel)
     }
+    refreshAccount().catch(() => {})
+    syncAccount().catch(() => {})
   }
 
   if (showAdmin && !authed) {
@@ -218,14 +302,15 @@ export default function App() {
         className="fixed bottom-5 right-5 z-40 rounded-full bg-[#e5573f] px-5 py-2.5 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#f0634a]"
         style={{ fontFamily: 'Poppins, sans-serif', boxShadow: '0 4px 16px rgba(229,87,63,.35)' }}
       >
-        {subscribed ? `Premium · ${daysLeft}d left` : 'Subscribe'}
+        {pendingPayment ? 'Payment pending' : subscribed ? `Premium · ${daysLeft}d left` : 'Subscribe'}
       </button>
 
       <SubscriptionModal
         open={showSubscribe}
         onClose={handleCloseSubscribe}
-        onSubscribed={() => { refreshAccount() }}
+        onSubscribed={handleSubscribed}
         channelName={pendingChannel?.name}
+        currentSubscription={subscription}
       />
     </>
   )

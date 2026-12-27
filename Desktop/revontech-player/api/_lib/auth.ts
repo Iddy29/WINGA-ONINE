@@ -205,8 +205,15 @@ export async function verifyUser(email: string, password: string): Promise<Accou
   return user
 }
 
+function authSecret(): string {
+  const secret = process.env.AUTH_SECRET
+  if (secret) return secret
+  if (process.env.NODE_ENV !== 'production') return 'winga-dev-secret-change-me'
+  throw new Error('AUTH_SECRET is not configured')
+}
+
 export function signToken(user: AccountUser): string {
-  const secret = process.env.AUTH_SECRET || 'winga-dev-secret-change-me'
+  const secret = authSecret()
   const payload = Buffer.from(JSON.stringify({
     uid: user.uid,
     email: user.email,
@@ -220,7 +227,12 @@ export function verifyToken(token: string): { uid: string; email: string; exp: n
   if (!token) return null
   const [payload, signature] = token.split('.')
   if (!payload || !signature) return null
-  const secret = process.env.AUTH_SECRET || 'winga-dev-secret-change-me'
+  let secret = ''
+  try {
+    secret = authSecret()
+  } catch {
+    return null
+  }
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url')
   if (signature.length !== expected.length) return null
   if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null
@@ -294,6 +306,45 @@ export async function saveOrder(orderId: string, order: Record<string, unknown>)
 
 export async function getOrder(orderId: string): Promise<any | null> {
   return readJson<any>(`${ORDERS_PREFIX}${orderId}.json`)
+}
+
+const PENDING_ORDER_PREFIX = 'pending-orders/'
+
+export interface PendingOrderPointer {
+  email?: string
+  orderId: string
+  plan: string
+  phone?: string
+  amount?: number
+  network?: string
+  demo?: boolean
+  createdAt?: number
+  submittedAt?: number
+  updatedAt?: number
+}
+
+function pendingOrderPath(email: string): string {
+  return `${PENDING_ORDER_PREFIX}${encodeURIComponent(normalizeEmail(email))}.json`
+}
+
+export async function getPendingOrder(email: string): Promise<PendingOrderPointer | null> {
+  try {
+    return await readJson<PendingOrderPointer>(pendingOrderPath(email))
+  } catch {
+    return null
+  }
+}
+
+export async function savePendingOrder(email: string, pointer: PendingOrderPointer): Promise<void> {
+  await writeJson(pendingOrderPath(email), { ...pointer, email: normalizeEmail(email), updatedAt: Date.now() })
+}
+
+export async function clearPendingOrder(email: string): Promise<void> {
+  try {
+    await deleteJson(pendingOrderPath(email))
+  } catch {
+    // ignore
+  }
 }
 
 async function listAll(prefix: string): Promise<{ pathname: string }[]> {

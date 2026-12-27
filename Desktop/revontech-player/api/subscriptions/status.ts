@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription, saveOrder, getPlans, effectivePrice, activateSubscriptionForEmail } from '../_lib/auth.js'
+import { bearerToken, verifyToken, getOrder, getSubscription, saveSubscription, saveOrder, getPlans, effectivePrice, activateSubscriptionForEmail, getPendingOrder, savePendingOrder, clearPendingOrder } from '../_lib/auth.js'
 import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse, isValidOrderId } from '../_lib/security.js'
 
 const DSN_BASE = process.env.DSN_BASE_URL || 'https://www.dsntechnology.co.tz/api/v1'
@@ -20,6 +20,198 @@ export default async function handler(req: any, res: any) {
 
   const body = parseBody(req)
   if (!body) return res.status(400).json({ ok: false, paid: false, error: 'Invalid request' })
+  const plans = await getPlans()
+  const syncMode = body.sync === true || !body.orderId
+
+  if (syncMode) {
+    const email = payload.email
+    const now = Date.now()
+    const existing = await getSubscription(email).catch(() => null)
+    if (existing && existing.status === 'SUCCESS' && existing.expiresAt > now) {
+      return res.json({
+        ok: true,
+        paid: true,
+        pendingApproval: false,
+        status: 'SUCCESS',
+        expiresAt: existing.expiresAt,
+        subscription: existing,
+        orderId: existing.orderId,
+        plan: existing.plan,
+        phone: existing.phone,
+        amount: existing.amount,
+      })
+    }
+
+    const pointer = await getPendingOrder(email).catch(() => null)
+    const pendingSub = existing && existing.status === 'PENDING_APPROVAL' ? existing : null
+    const candidateId = pendingSub
+      ? String(pendingSub.orderId || '')
+      : String(body.orderId || pointer?.orderId || '')
+
+    const pendingResponse = () => {
+      const activeUntil = pendingSub && pendingSub.expiresAt > now ? pendingSub.expiresAt : null
+      return res.json({
+        ok: true,
+        paid: false,
+        pendingApproval: true,
+        processing: false,
+        status: 'PENDING_APPROVAL',
+        expiresAt: activeUntil,
+        subscription: pendingSub,
+        orderId: pendingSub?.orderId || candidateId || undefined,
+        plan: pendingSub?.plan || undefined,
+        phone: pendingSub?.phone || undefined,
+        amount: pendingSub?.amount || undefined,
+      })
+    }
+
+    if (!candidateId || !isValidOrderId(candidateId)) {
+      if (pendingSub) return pendingResponse()
+      return res.json({ ok: true, paid: false, pendingApproval: false, processing: false, status: 'NONE', expiresAt: null })
+    }
+
+    let order: any = null
+    try { order = await getOrder(candidateId) } catch { order = null }
+    if (!order || (order.email && order.email !== email)) {
+      if (pointer?.orderId === candidateId) await clearPendingOrder(email)
+      if (pendingSub) return pendingResponse()
+      return res.json({ ok: true, paid: false, pendingApproval: false, processing: false, status: 'NONE', expiresAt: null })
+    }
+
+    const planId = String(order.plan || '')
+    const plan = plans[planId]
+    if (!plan) {
+      if (pointer?.orderId === candidateId) await clearPendingOrder(email)
+      return res.json({ ok: true, paid: false, pendingApproval: false, processing: false, status: 'NONE', expiresAt: null })
+    }
+    const planAmount = effectivePrice(plan)
+    const pendingInfo = {
+      orderId: candidateId,
+      plan: planId,
+      phone: String(order.phone || pointer?.phone || ''),
+      amount: Number(order.amount || planAmount),
+      network: String(order.network || pointer?.network || ''),
+      createdAt: Number(order.createdAt || pointer?.createdAt || now),
+    }
+    const submitted = Boolean(
+      pointer?.orderId === candidateId && pointer?.submittedAt
+      || order.status === 'PENDING_APPROVAL'
+      || pendingSub,
+    )
+
+    const respondPending = () => res.json({
+      ok: true,
+      paid: false,
+      pendingApproval: true,
+      processing: false,
+      status: 'PENDING_APPROVAL',
+      expiresAt: pendingSub && pendingSub.expiresAt > now ? pendingSub.expiresAt : null,
+      subscription: pendingSub,
+      orderId: candidateId,
+      plan: planId,
+      phone: pendingInfo.phone,
+      amount: pendingInfo.amount,
+      pendingOrder: pendingInfo,
+    })
+
+    const respondProcessing = () => submitted
+      ? respondPending()
+      : res.json({
+          ok: true,
+          paid: false,
+          pendingApproval: false,
+          processing: true,
+          status: 'PROCESSING',
+          expiresAt: null,
+          orderId: candidateId,
+          plan: planId,
+          phone: pendingInfo.phone,
+          amount: pendingInfo.amount,
+          pendingOrder: pendingInfo,
+        })
+
+    const respondFailed = async () => {
+      if (pointer?.orderId === candidateId) await clearPendingOrder(email)
+      return res.json({
+        ok: true,
+        paid: false,
+        pendingApproval: false,
+        processing: false,
+        failed: true,
+        status: 'FAILED',
+        expiresAt: null,
+        error: 'Payment failed or was cancelled. Please try again.',
+      })
+    }
+
+    const activate = async () => {
+      const already = await getSubscription(email).catch(() => null)
+      if (already && already.orderId === candidateId && already.status === 'SUCCESS') return already
+      const sub = await activateSubscriptionForEmail(email, {
+        plan: planId,
+        amount: pendingInfo.amount,
+        days: plan.days,
+        phone: pendingInfo.phone,
+        orderId: candidateId,
+      })
+      try { await saveOrder(candidateId, { ...order, status: 'SUCCESS', paidAt: Date.now(), expiresAt: sub.expiresAt }) } catch { /* keep order as-is */ }
+      await clearPendingOrder(email)
+      return sub
+    }
+
+    const respondPaid = (sub: any) => res.json({
+      ok: true,
+      paid: true,
+      pendingApproval: false,
+      processing: false,
+      status: 'SUCCESS',
+      expiresAt: sub.expiresAt,
+      subscription: sub,
+      orderId: candidateId,
+      plan: planId,
+      phone: pendingInfo.phone,
+      amount: pendingInfo.amount,
+    })
+
+    if (candidateId.startsWith('demo_')) {
+      if (order.demo !== true && process.env.PAYMENTS_DEMO !== '1') return respondFailed()
+      const createdAt = Number(candidateId.split('_')[1]) || pendingInfo.createdAt
+      if (now - createdAt > 1500) return respondPaid(await activate())
+      return respondProcessing()
+    }
+
+    const apiKey = process.env.DSN_API_KEY
+    const userId = process.env.DSN_USER_ID
+    if (!apiKey || !userId) {
+      if (submitted) return respondProcessing()
+      return res.status(503).json({ ok: false, paid: false, error: 'Payment gateway not configured' })
+    }
+
+    try {
+      const response = await fetch(`${DSN_BASE}/status/${encodeURIComponent(candidateId)}`, {
+        headers: { 'X-API-Key': apiKey, 'X-User-Id': userId },
+      })
+      const data: any = await response.json().catch(() => null)
+      if (!response.ok || !data) {
+        if (submitted) return respondProcessing()
+        return res.status(502).json({ ok: false, paid: false, error: 'Payment gateway unavailable' })
+      }
+      const paymentStatus = String(data.payment_status || '').toLowerCase()
+      if (DSN_SUCCESS.includes(paymentStatus)) {
+        const receivedAmount = Number(data.gross_amount ?? data.amount ?? 0)
+        if (receivedAmount && receivedAmount !== pendingInfo.amount) {
+          return res.status(400).json({ ok: false, paid: false, error: 'Payment amount mismatch' })
+        }
+        return respondPaid(await activate())
+      }
+      if (DSN_FAILED.includes(paymentStatus)) return respondFailed()
+      return respondProcessing()
+    } catch {
+      if (submitted) return respondProcessing()
+      return res.status(502).json({ ok: false, paid: false, error: 'Payment gateway unavailable' })
+    }
+  }
+
   const orderId = String(body.orderId || '')
   const submitForReview = body.submitForReview === true
   if (!isValidOrderId(orderId)) return res.status(400).json({ ok: false, paid: false, error: 'Invalid order id' })
@@ -32,7 +224,6 @@ export default async function handler(req: any, res: any) {
   }
 
   const planId = String(order?.plan || body.plan || '')
-  const plans = await getPlans()
   const plan = plans[planId]
   if (!plan) return res.status(400).json({ ok: false, paid: false, error: 'Invalid plan' })
 
@@ -73,6 +264,18 @@ export default async function handler(req: any, res: any) {
     if (order) {
       try { await saveOrder(orderId, { ...order, status: 'PENDING_APPROVAL', submittedAt: now }) } catch { /* keep order as-is */ }
     }
+    try {
+      await savePendingOrder(payload.email, {
+        orderId,
+        plan: planId,
+        phone: String(order?.phone || ''),
+        amount: Number(order?.amount || planAmount),
+        network: String(order?.network || ''),
+        demo: orderId.startsWith('demo_'),
+        createdAt: Number(order?.createdAt || now),
+        submittedAt: now,
+      })
+    } catch { /* keep order as-is */ }
     return res.json({
       ok: true,
       paid: false,
@@ -84,8 +287,16 @@ export default async function handler(req: any, res: any) {
     })
   }
 
+  const clearPointerIfCurrent = async () => {
+    try {
+      const pointer = await getPendingOrder(payload.email)
+      if (pointer?.orderId === orderId) await clearPendingOrder(payload.email)
+    } catch { /* ignore */ }
+  }
+
   const finish = async (paid: boolean, status: string, failed = false) => {
     if (!paid) {
+      if (failed) await clearPointerIfCurrent()
       return res.json({
         ok: true,
         paid: false,
@@ -100,6 +311,7 @@ export default async function handler(req: any, res: any) {
 
     const existing = await getSubscription(payload.email).catch(() => null)
     if (existing && existing.orderId === orderId && existing.status === 'SUCCESS') {
+      await clearPointerIfCurrent()
       return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: existing.expiresAt, subscription: existing })
     }
 
@@ -114,6 +326,7 @@ export default async function handler(req: any, res: any) {
       if (order) {
         try { await saveOrder(orderId, { ...order, status: 'SUCCESS', paidAt: Date.now(), expiresAt: subscription.expiresAt }) } catch { /* keep order as-is */ }
       }
+      await clearPointerIfCurrent()
       return res.json({ ok: true, paid: true, pendingApproval: false, status: 'SUCCESS', expiresAt: subscription.expiresAt, subscription })
     } catch {
       return submitPending('Payment received. Waiting for admin approval.')

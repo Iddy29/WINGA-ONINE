@@ -68,7 +68,7 @@ export async function signup(email: string, password: string, name = ''): Promis
   const data = await readJson(res)
   if (!res.ok || !data.ok) throw new Error(data.error || `Sign up failed (HTTP ${res.status})`)
   setAuthToken(data.token)
-  return { user: data.user, subscription: null }
+  return { user: data.user, subscription: data.subscription || null }
 }
 
 export async function login(email: string, password: string): Promise<AccountState> {
@@ -80,7 +80,7 @@ export async function login(email: string, password: string): Promise<AccountSta
   const data = await readJson(res)
   if (!res.ok || !data.ok) throw new Error(data.error || `Sign in failed (HTTP ${res.status})`)
   setAuthToken(data.token)
-  return { user: data.user, subscription: null }
+  return { user: data.user, subscription: data.subscription || null }
 }
 
 export async function fetchMe(): Promise<AccountState | null> {

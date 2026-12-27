@@ -1,4 +1,4 @@
-import { verifyUser, publicUser, signToken, isValidEmail, normalizeEmail } from '../_lib/auth.js'
+import { verifyUser, publicUser, signToken, getSubscription, isValidEmail, normalizeEmail } from '../_lib/auth.js'
 import { applyApiHeaders, setCors, parseBody, rateLimit, rateLimitResponse } from '../_lib/security.js'
 
 export default async function handler(req: any, res: any) {
@@ -23,7 +23,8 @@ export default async function handler(req: any, res: any) {
     const user = await verifyUser(email, password)
     if (!user) return res.status(401).json({ ok: false, error: 'Invalid email or password' })
     if (user.banned) return res.status(403).json({ ok: false, error: 'Your account has been banned. Please contact support.' })
-    return res.json({ ok: true, token: signToken(user), user: publicUser(user) })
+    const subscription = await getSubscription(user.email).catch(() => null)
+    return res.json({ ok: true, token: signToken(user), user: publicUser(user), subscription })
   } catch {
     return res.status(400).json({ ok: false, error: 'Could not sign in' })
   }

@@ -704,3 +704,52 @@ button { cursor: pointer; border: 0; background: none; }
   .sub-network-card { flex: 1 1 calc(33% - 8px); min-width: 100px; }
   .sub-modal { max-width: 100%; }
 }
+
+/* ===== Admin Panel (SaaS layout) ===== */
+.admin-layout { display: flex; min-height: 100vh; background: #070B18; color: #F8FAFF; font-family: 'Poppins', system-ui, sans-serif; }
+.admin-sidebar { width: 270px; flex-shrink: 0; background: #0C1228; border-right: 1px solid #273456; position: fixed; top: 0; left: 0; bottom: 0; z-index: 100; display: flex; flex-direction: column; transition: transform .25s ease; overflow-y: auto; }
+.admin-sidebar::-webkit-scrollbar { width: 0; }
+.admin-logo { display: flex; align-items: center; gap: 12px; padding: 20px 22px; border-bottom: 1px solid #273456; }
+.admin-logo-icon { width: 48px; height: 48px; border-radius: 12px; background: #713BFF; display: grid; place-items: center; color: #fff; flex-shrink: 0; }
+.admin-logo-text { display: flex; flex-direction: column; line-height: 1.2; }
+.admin-logo-name { font-size: 18px; font-weight: 800; color: #fff; letter-spacing: .02em; }
+.admin-logo-name span { color: #FFD21F; }
+.admin-logo-sub { font-size: 9px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #75819E; margin-top: 2px; }
+.admin-nav { padding: 16px 12px; display: flex; flex-direction: column; gap: 7px; flex: 1; overflow-y: auto; }
+.admin-nav-item { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: 10px; color: #A7B1CC; font-size: 15px; font-weight: 500; text-align: left; width: 100%; border-left: 3px solid transparent; transition: background .15s, color .15s; }
+.admin-nav-item svg { color: #A7B1CC; flex-shrink: 0; }
+.admin-nav-item:hover { background: #111A35; color: #fff; }
+.admin-nav-item.active { background: #292078; color: #fff; border-left-color: #B58BFF; }
+.admin-nav-item.active svg { color: #fff; }
+.admin-nav-logout { margin-top: 8px; color: #FF4D65; }
+.admin-nav-logout svg { color: #FF4D65; }
+.admin-nav-logout:hover { background: rgba(255,77,101,.1); color: #FF4D65; }
+.admin-status-card { margin: 8px 12px 16px; width: calc(100% - 24px); min-height: 76px; background: #111A35; border: 1px solid #273456; border-radius: 16px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.admin-status-dot { width: 12px; height: 12px; border-radius: 50%; background: #10D994; box-shadow: 0 0 8px rgba(16,217,148,.45); flex-shrink: 0; }
+.admin-status-count { font-size: 14px; font-weight: 600; color: #F8FAFF; }
+.admin-status-text { font-size: 12px; color: #75819E; }
+.admin-main { flex: 1; margin-left: 270px; min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+.admin-topbar { height: 76px; background: #090F22; border-bottom: 1px solid #273456; display: flex; align-items: center; gap: 16px; padding: 0 24px; position: sticky; top: 0; z-index: 50; }
+.admin-toggle { color: #A7B1CC; padding: 4px; border-radius: 8px; }
+.admin-toggle:hover { color: #fff; }
+.admin-page-title { font-size: 20px; font-weight: 700; color: #fff; flex: 1; }
+.admin-topbar-actions { display: flex; align-items: center; gap: 16px; }
+.admin-bell { position: relative; color: #A7B1CC; padding: 4px; border-radius: 8px; }
+.admin-bell:hover { color: #fff; }
+.admin-bell-dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #FF4D65; border-radius: 50%; border: 2px solid #090F22; }
+.admin-avatar { width: 42px; height: 42px; border-radius: 50%; background: #111A35; border: 1px solid #273456; display: grid; place-items: center; color: #A7B1CC; }
+.admin-content { padding: 30px; max-width: 1600px; width: 100%; }
+
+@media (max-width: 1024px) {
+  .admin-sidebar { transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.4); }
+  .admin-sidebar.open { transform: translateX(0); }
+  .admin-main { margin-left: 0; }
+  .admin-content { padding: 20px; }
+  .admin-topbar { padding: 0 16px; }
+}
+@media (max-width: 767px) {
+  .admin-content { padding: 14px; }
+  .admin-topbar { height: 64px; padding: 0 12px; }
+  .admin-page-title { font-size: 17px; }
+  .admin-avatar { width: 36px; height: 36px; }
+}

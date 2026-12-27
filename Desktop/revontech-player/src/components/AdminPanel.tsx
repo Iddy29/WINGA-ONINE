@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { ArrowLeft, Globe, KeyRound, LogOut, Radio, Tag, Tv2, Users } from 'lucide-react'
+import { BarChart3, Bell, Globe, KeyRound, LayoutDashboard, LogOut, Menu, Radio, Settings, Tag, Tv2, User, Users } from 'lucide-react'
 import type { Channel } from '../lib/types'
 import { CATEGORIES, LINK_TYPES } from '../lib/types'
 import { getChannels, addChannel, updateChannel, deleteChannel, getTokenInfo, setManualToken, startTokenRefresh } from '../lib/api'
@@ -28,7 +28,8 @@ export default function AdminPanel({ onLogout }: Props) {
   const [tokenInfo, setTokenInfoState] = useState(getTokenInfo())
   const [manualToken, setManualTokenState] = useState('')
   const [tokenMsg, setTokenMsg] = useState('')
-  const [activeTab, setActiveTab] = useState<'token' | 'channels' | 'api' | 'accounts' | 'pricing'>('api')
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'channels' | 'api' | 'accounts' | 'pricing' | 'settings' | 'reports'>('dashboard')
+  const [sidebarOpen, setSidebarOpen] = useState(typeof window !== 'undefined' && window.innerWidth > 1024)
   const [pricingPlans, setPricingPlans] = useState<Record<string, PlanSetting>>({})
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingSaving, setPricingSaving] = useState(false)
@@ -287,128 +288,217 @@ export default function AdminPanel({ onLogout }: Props) {
     : null
 
   return (
-    <div className="min-h-screen text-white bg-[radial-gradient(1200px_600px_at_50%_-100px,#0E1524_0%,#070A12_55%,#05070D_100%)]">
-      <header className="sticky top-0 z-40 bg-[#080B12]/95 backdrop-blur-xl border-b border-[#1A2235]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <a href="/" className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#131A2B] border border-[#1A2235] text-[#8893A5] hover:text-white hover:border-[#FFD400]/40 transition-colors" aria-label="Back to site">
-              <ArrowLeft size={18} />
-            </a>
-            <span className="flex h-[38px] w-[38px] items-center justify-center rounded-[12px] bg-[#FFD400] text-[#05070D]"><Tv2 size={21} strokeWidth={2.4} /></span>
-            <div className="leading-tight">
-              <h1 className="text-[18px] font-extrabold tracking-tight text-white">KITONGA<span className="text-[#FFD400]">TV</span></h1>
-              <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#8893A5]">Admin Panel</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1A2235] bg-[#0D1220] px-3 py-1.5 text-[11px] font-semibold text-[#8893A5]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" /> {channels.length} channels
-            </span>
-            <button onClick={onLogout} className="inline-flex items-center gap-1.5 rounded-xl bg-[#131A2B] border border-[#1A2235] px-3 py-2 text-xs font-semibold text-[#C7CDD8] hover:bg-[#E50914] hover:border-[#E50914] hover:text-white transition-colors">
-              <LogOut size={14} /> Logout
-            </button>
+    <div className="admin-layout">
+      <aside className={`admin-sidebar${sidebarOpen ? ' open' : ''}`}>
+        <div className="admin-logo">
+          <span className="admin-logo-icon"><Tv2 size={24} /></span>
+          <div className="admin-logo-text">
+            <span className="admin-logo-name">KITONGA<span>TV</span></span>
+            <span className="admin-logo-sub">Admin Panel</span>
           </div>
         </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#1A2235] border-l-4 border-l-[#FFD400] bg-[#0D1220] p-3">
-          <span className="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[#8893A5]"><Radio size={14} /> Channel source</span>
-          <div className="flex gap-1 rounded-xl bg-[#05070D] p-1">
-            <button
-              onClick={() => { setChannelSource('api'); setChannelSourceState('api') }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${channelSource === 'api' ? 'bg-[#FFD400] text-[#05070D]' : 'text-[#8893A5] hover:text-white'}`}
-            >
-              API (priority)
-            </button>
-            <button
-              onClick={() => { setChannelSource('cdn'); setChannelSourceState('cdn') }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${channelSource === 'cdn' ? 'bg-[#FFD400] text-[#05070D]' : 'text-[#8893A5] hover:text-white'}`}
-            >
-              CDN token (fallback)
-            </button>
-          </div>
-          <span className="ml-auto text-[11px] text-[#6B7280]">
-            {channelSource === 'api'
-              ? 'API channels load first. CDN token is only used if the API is unavailable.'
-              : 'CDN-token channels are used. API is skipped to avoid conflicts.'}
-          </span>
-        </div>
-
-        <div className="flex gap-1.5 mb-6 overflow-x-auto pb-1 scrollbar-none rounded-2xl border border-[#1A2235] border-l-4 border-l-[#3B82F6] bg-[#0D1220] p-1.5">
+        <nav className="admin-nav">
           {([
-            { id: 'token', label: 'Token Dashboard', icon: KeyRound },
+            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
             { id: 'channels', label: 'Channel Manager', icon: Tv2 },
             { id: 'api', label: 'API Channels', icon: Globe },
             { id: 'accounts', label: 'Paid Accounts', icon: Users },
             { id: 'pricing', label: 'Pricing & Offers', icon: Tag },
+            { id: 'settings', label: 'Settings', icon: Settings },
+            { id: 'reports', label: 'Reports', icon: BarChart3 },
           ] as const).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
-                activeTab === id
-                  ? 'bg-[#FFD400] text-[#05070D] shadow-lg shadow-[#FFD400]/10'
-                  : 'text-[#8893A5] hover:text-white hover:bg-[#131A2B]'
-              }`}
-            >
-              <Icon size={16} /> {label}
+            <button key={id} onClick={() => { setActiveTab(id); if (window.innerWidth <= 1024) setSidebarOpen(false) }} className={`admin-nav-item${activeTab === id ? ' active' : ''}`}>
+              <Icon size={21} /> <span>{label}</span>
             </button>
           ))}
+          <button onClick={onLogout} className="admin-nav-item admin-nav-logout"><LogOut size={21} /> <span>Logout</span></button>
+        </nav>
+        <div className="admin-status-card">
+          <span className="admin-status-dot" />
+          <div>
+            <p className="admin-status-count">{channels.length} channels</p>
+            <p className="admin-status-text">System online</p>
+          </div>
         </div>
+      </aside>
 
-        {activeTab === 'token' && (
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <button className="admin-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle navigation"><Menu size={24} /></button>
+          <h1 className="admin-page-title">
+            {({ dashboard: 'Dashboard', channels: 'Channel Manager', api: 'API Channels', accounts: 'Paid Accounts', pricing: 'Pricing & Offers', settings: 'Settings', reports: 'Reports' } as Record<string, string>)[activeTab]}
+          </h1>
+          <div className="admin-topbar-actions">
+            <button className="admin-bell" aria-label="Notifications"><Bell size={22} /><span className="admin-bell-dot" /></button>
+            <div className="admin-avatar"><User size={20} /></div>
+          </div>
+        </header>
+
+        <main className="admin-content">
+          {activeTab === 'dashboard' && (
+            <>
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
+                <div className="rounded-2xl border border-[#273456] bg-[#111A35] px-5 py-5 flex items-center justify-between">
+                  <div>
+                    <div className="text-[12px] font-medium text-[#A7B1CC]">Registered Accounts</div>
+                    <div className="mt-1 text-[30px] font-bold text-white leading-none">{accountStats.total}</div>
+                  </div>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#16213F] text-[#A7B1CC]"><Users size={20} /></span>
+                </div>
+                <div className="rounded-2xl border border-[#273456] bg-[#111A35] px-5 py-5 flex items-center justify-between">
+                  <div>
+                    <div className="text-[12px] font-medium text-[#A7B1CC]">Paid Accounts</div>
+                    <div className="mt-1 text-[30px] font-bold text-[#FFD21F] leading-none">{accountStats.paid}</div>
+                  </div>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFD21F]/10 text-[#FFD21F]"><Tag size={20} /></span>
+                </div>
+                <div className="rounded-2xl border border-[#273456] bg-[#111A35] px-5 py-5 flex items-center justify-between">
+                  <div>
+                    <div className="text-[12px] font-medium text-[#A7B1CC]">Active Subscriptions</div>
+                    <div className="mt-1 text-[30px] font-bold text-[#10D994] leading-none">{accountStats.active}</div>
+                  </div>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#10D994]/10 text-[#10D994]"><KeyRound size={20} /></span>
+                </div>
+                <div className="rounded-2xl border border-[#273456] bg-[#111A35] px-5 py-5 flex items-center justify-between">
+                  <div>
+                    <div className="text-[12px] font-medium text-[#A7B1CC]">Channels</div>
+                    <div className="mt-1 text-[30px] font-bold text-[#287BFF] leading-none">{channels.length}</div>
+                  </div>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#287BFF]/10 text-[#287BFF]"><Tv2 size={20} /></span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 mb-6 rounded-2xl border border-[#273456] bg-[#111A35] p-4">
+                <span className="inline-flex items-center gap-1.5 px-1 text-xs font-semibold text-[#A7B1CC]"><Radio size={14} /> Channel source</span>
+                <div className="flex gap-1 rounded-xl bg-[#070B18] p-1">
+                  <button
+                    onClick={() => { setChannelSource('api'); setChannelSourceState('api') }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${channelSource === 'api' ? 'bg-[#713BFF] text-white' : 'text-[#A7B1CC] hover:text-white'}`}
+                  >
+                    API (priority)
+                  </button>
+                  <button
+                    onClick={() => { setChannelSource('cdn'); setChannelSourceState('cdn') }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${channelSource === 'cdn' ? 'bg-[#713BFF] text-white' : 'text-[#A7B1CC] hover:text-white'}`}
+                  >
+                    CDN token (fallback)
+                  </button>
+                </div>
+                <span className="ml-auto text-[11px] text-[#75819E]">
+                  {channelSource === 'api' ? 'API channels load first' : 'CDN-token channels are used'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#273456] bg-[#111A35] p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-[17px] font-semibold text-white">Recent Accounts</h2>
+                  <button onClick={() => setActiveTab('accounts')} className="text-[13px] font-semibold text-[#713BFF] hover:text-[#875CFF]">View all</button>
+                </div>
+                {accounts.length === 0 ? (
+                  <p className="text-sm text-[#75819E] py-6 text-center">No registered accounts yet.</p>
+                ) : (
+                  <div className="divide-y divide-[#273456]">
+                    {accounts.slice(0, 6).map((account) => (
+                      <div key={account.uid} className="flex items-center gap-3 py-3">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#16213F] text-[#A7B1CC]"><User size={16} /></div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-white truncate">{account.email}</p>
+                          <p className="text-[12px] text-[#75819E]">{account.name || '—'}</p>
+                        </div>
+                        {account.banned ? (
+                          <span className="text-[11px] font-semibold px-2 py-1 rounded bg-[#FF4D65]/15 text-[#FF4D65]">Banned</span>
+                        ) : account.active ? (
+                          <span className="text-[11px] font-semibold px-2 py-1 rounded bg-[#10D994]/15 text-[#10D994]">Active</span>
+                        ) : account.subscription ? (
+                          <span className="text-[11px] font-semibold px-2 py-1 rounded bg-[#FFAA35]/15 text-[#FFAA35]">Pending</span>
+                        ) : (
+                          <span className="text-[11px] font-semibold px-2 py-1 rounded bg-[#16213F] text-[#75819E]">Free</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {activeTab === 'reports' && (
+            <div className="rounded-2xl border border-[#273456] bg-[#111A35] p-6">
+              <h2 className="text-[17px] font-semibold text-white mb-5">Reports</h2>
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-5">
+                <div className="rounded-xl border border-[#273456] bg-[#16213F] p-4">
+                  <div className="text-[12px] text-[#A7B1CC]">Registered</div>
+                  <div className="mt-1 text-2xl font-bold text-white">{accountStats.total}</div>
+                </div>
+                <div className="rounded-xl border border-[#273456] bg-[#16213F] p-4">
+                  <div className="text-[12px] text-[#A7B1CC]">Paid</div>
+                  <div className="mt-1 text-2xl font-bold text-[#FFD21F]">{accountStats.paid}</div>
+                </div>
+                <div className="rounded-xl border border-[#273456] bg-[#16213F] p-4">
+                  <div className="text-[12px] text-[#A7B1CC]">Active</div>
+                  <div className="mt-1 text-2xl font-bold text-[#10D994]">{accountStats.active}</div>
+                </div>
+                <div className="rounded-xl border border-[#273456] bg-[#16213F] p-4">
+                  <div className="text-[12px] text-[#A7B1CC]">Banned</div>
+                  <div className="mt-1 text-2xl font-bold text-[#FF4D65]">{accounts.filter((a) => a.banned).length}</div>
+                </div>
+              </div>
+              <p className="mt-5 text-[13px] text-[#75819E]">Use the Accounts section to export detailed subscription data.</p>
+            </div>
+          )}
+
+          {activeTab === 'settings' && (
           <>
-            <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6 mb-6">
+            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6 mb-6">
               <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
                 <div className={`w-2.5 h-2.5 rounded-full ${tokenInfo.expired ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`} />
                 CDN Token Status
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4 text-sm">
-                <div className="bg-[#131A2B] rounded-xl p-3">
-                  <div className="text-xs text-[#8893A5] mb-1">Status</div>
-                  <div className={`text-lg font-bold ${tokenInfo.expired ? 'text-[#FF6B72]' : 'text-[#22C55E]'}`}>
+                <div className="bg-[#16213F] rounded-xl p-3">
+                  <div className="text-xs text-[#A7B1CC] mb-1">Status</div>
+                  <div className={`text-lg font-bold ${tokenInfo.expired ? 'text-[#FF4D65]' : 'text-[#10D994]'}`}>
                     {tokenInfo.expired ? 'EXPIRED' : 'ACTIVE'}
                   </div>
                 </div>
-                <div className="bg-[#131A2B] rounded-xl p-3">
-                  <div className="text-xs text-[#8893A5] mb-1">Expires</div>
+                <div className="bg-[#16213F] rounded-xl p-3">
+                  <div className="text-xs text-[#A7B1CC] mb-1">Expires</div>
                   <div className="text-sm text-white font-semibold">
                     {tokenInfo.expiresAt ? tokenInfo.expiresAt.toLocaleString() : 'Unknown'}
                   </div>
                 </div>
-                <div className="bg-[#131A2B] rounded-xl p-3">
-                  <div className="text-xs text-[#8893A5] mb-1">Time Left</div>
-                  <div className={`text-lg font-bold ${tokenCountdown !== null && tokenCountdown < 30 ? 'text-[#FFD400]' : 'text-white'}`}>
+                <div className="bg-[#16213F] rounded-xl p-3">
+                  <div className="text-xs text-[#A7B1CC] mb-1">Time Left</div>
+                  <div className={`text-lg font-bold ${tokenCountdown !== null && tokenCountdown < 30 ? 'text-[#713BFF]' : 'text-white'}`}>
                     {tokenCountdown !== null ? `${tokenCountdown} min` : 'N/A'}
                   </div>
                 </div>
-                <div className="bg-[#131A2B] rounded-xl p-3">
-                  <div className="text-xs text-[#8893A5] mb-1">IP</div>
+                <div className="bg-[#16213F] rounded-xl p-3">
+                  <div className="text-xs text-[#A7B1CC] mb-1">IP</div>
                   <div className="text-sm text-white font-mono">{tokenInfo.ip || 'No IP lock'}</div>
                 </div>
               </div>
 
               {tokenCountdown !== null && tokenCountdown < 30 && !tokenInfo.expired && (
-                <div className="bg-yellow-900/50 border border-yellow-700 rounded-xl p-3 mb-4 text-sm text-[#FFD400]">
+                <div className="bg-yellow-900/50 border border-yellow-700 rounded-xl p-3 mb-4 text-sm text-[#713BFF]">
                   Token expires in {tokenCountdown} minutes. Streams may stop soon. Paste a fresh token below or wait for auto-refresh.
                 </div>
               )}
 
               {tokenInfo.expired && (
-                <div className="bg-red-900/50 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF8A90]">
+                <div className="bg-red-900/50 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">
                   Token is EXPIRED. DRM channels will not work. Paste a fresh token below.
                 </div>
               )}
 
               {tokenInfo.token && (
-                <div className="mb-4 bg-[#131A2B] rounded-xl p-3">
+                <div className="mb-4 bg-[#16213F] rounded-xl p-3">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-[#8893A5]">Current Token</span>
+                    <span className="text-xs text-[#A7B1CC]">Current Token</span>
                     <button onClick={() => navigator.clipboard.writeText(tokenInfo.token!)}
-                      className="text-xs text-[#8893A5] hover:text-[#C7CDD8] transition-colors">Copy</button>
+                      className="text-xs text-[#A7B1CC] hover:text-[#F8FAFF] transition-colors">Copy</button>
                   </div>
-                  <div className="text-xs text-[#C7CDD8] font-mono break-all">{tokenInfo.token.slice(0, 80)}...</div>
+                  <div className="text-xs text-[#F8FAFF] font-mono break-all">{tokenInfo.token.slice(0, 80)}...</div>
                 </div>
               )}
 
@@ -418,30 +508,30 @@ export default function AdminPanel({ onLogout }: Props) {
                   value={manualToken}
                   onChange={(e) => setManualTokenState(e.target.value)}
                   placeholder="Paste fresh cdntoken here..."
-                  className="flex-1 bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-[#6B7280]"
+                  className="flex-1 bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-[#75819E]"
                 />
                 <button
                   onClick={handleSetToken}
-                  className="px-4 py-2 bg-[#E50914] hover:bg-[#C40812] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="px-4 py-2 bg-[#713BFF] hover:bg-[#875CFF] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
                 >
                   Set Token
                 </button>
               </div>
-              {tokenMsg && <div className="mt-2 text-xs text-[#FFD400]">{tokenMsg}</div>}
+              {tokenMsg && <div className="mt-2 text-xs text-[#713BFF]">{tokenMsg}</div>}
             </div>
 
-            <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6">
+            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
               <h2 className="text-lg font-bold mb-3">Token Source Info</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div className="bg-[#131A2B] rounded-xl p-4">
-                  <div className="text-xs text-[#8893A5] mb-2">Firestore</div>
-                  <div className="text-xs text-[#C7CDD8] font-mono">revontech-6c62d/tokens</div>
-                  <div className="text-xs text-[#8893A5] mt-1">Auto-fetched every 60 seconds when CDN source is active</div>
+                <div className="bg-[#16213F] rounded-xl p-4">
+                  <div className="text-xs text-[#A7B1CC] mb-2">Firestore</div>
+                  <div className="text-xs text-[#F8FAFF] font-mono">revontech-6c62d/tokens</div>
+                  <div className="text-xs text-[#A7B1CC] mt-1">Auto-fetched every 60 seconds when CDN source is active</div>
                 </div>
-                <div className="bg-[#131A2B] rounded-xl p-4">
-                  <div className="text-xs text-[#8893A5] mb-2">Fallback</div>
-                  <div className="text-xs text-[#C7CDD8] font-mono">embedded CDN channels</div>
-                  <div className="text-xs text-[#8893A5] mt-1">Used only when the CDN token source is selected</div>
+                <div className="bg-[#16213F] rounded-xl p-4">
+                  <div className="text-xs text-[#A7B1CC] mb-2">Fallback</div>
+                  <div className="text-xs text-[#F8FAFF] font-mono">embedded CDN channels</div>
+                  <div className="text-xs text-[#A7B1CC] mt-1">Used only when the CDN token source is selected</div>
                 </div>
               </div>
             </div>
@@ -450,16 +540,16 @@ export default function AdminPanel({ onLogout }: Props) {
 
         {activeTab === 'channels' && (
           <>
-            <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6 mb-8">
+            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6 mb-8">
               <h2 className="text-lg font-bold mb-4">{editing ? `Edit: ${editing.name}` : 'Add New Channel'}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#8893A5] mb-1">Name</label>
+                  <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">Name</label>
                   <input type="text" value={form.name} onChange={(e) => updateField('name', e.target.value)}
-                    className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
+                    className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#8893A5] mb-1">Stream URL</label>
+                  <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">Stream URL</label>
                   <input type="text" value={form.streamUrl}
                     onChange={(e) => {
                       const value = e.target.value
@@ -468,44 +558,44 @@ export default function AdminPanel({ onLogout }: Props) {
                       else if (/\.mpd(\?|$)/i.test(value)) updateField('linkType', 'DASH')
                     }}
                     placeholder="https://example.com/live/playlist.m3u8"
-                    className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
-                  <p className="text-[11px] text-[#8893A5] mt-1">Supports .m3u8 (HLS). Use an H.264 link — HEVC/H.265 won't play in most browsers.</p>
+                    className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
+                  <p className="text-[11px] text-[#A7B1CC] mt-1">Supports .m3u8 (HLS). Use an H.264 link — HEVC/H.265 won't play in most browsers.</p>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#8893A5] mb-1">Icon URL</label>
+                  <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">Icon URL</label>
                   <input type="text" value={form.iconUrl} onChange={(e) => updateField('iconUrl', e.target.value)}
-                    className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
+                    className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#8893A5] mb-1">Category</label>
+                  <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">Category</label>
                   <select value={form.category} onChange={(e) => updateField('category', e.target.value)}
-                    className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50">
+                    className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50">
                     {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#8893A5] mb-1">Link Type</label>
+                  <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">Link Type</label>
                   <select value={form.linkType} onChange={(e) => updateField('linkType', e.target.value as Channel['linkType'])}
-                    className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50">
+                    className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50">
                     {LINK_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#8893A5] mb-1">Order</label>
+                  <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">Order</label>
                   <input type="number" value={form.order} onChange={(e) => updateField('order', parseInt(e.target.value) || 0)}
-                    className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
+                    className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50" />
                 </div>
                 {form.linkType === 'DRM' && (
                   <>
                     <div>
-                      <label className="block text-xs font-semibold text-[#8893A5] mb-1">DRM Key ID (kid)</label>
+                      <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">DRM Key ID (kid)</label>
                       <input type="text" value={form.drmKid} onChange={(e) => updateField('drmKid', e.target.value)}
-                        className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50" />
+                        className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#8893A5] mb-1">DRM Key</label>
+                      <label className="block text-xs font-semibold text-[#A7B1CC] mb-1">DRM Key</label>
                       <input type="text" value={form.drmKey} onChange={(e) => updateField('drmKey', e.target.value)}
-                        className="w-full bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50" />
+                        className="w-full bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50" />
                     </div>
                   </>
                 )}
@@ -534,12 +624,12 @@ export default function AdminPanel({ onLogout }: Props) {
               </div>
               <div className="flex gap-3 mt-4">
                 <button onClick={handleSave}
-                  className="px-4 py-2 bg-[#E50914] hover:bg-[#C40812] rounded-lg text-sm font-semibold transition-colors">
+                  className="px-4 py-2 bg-[#713BFF] hover:bg-[#875CFF] rounded-lg text-sm font-semibold transition-colors">
                   {editing ? 'Update Channel' : 'Add Channel'}
                 </button>
                 {editing && (
                   <button onClick={cancelEdit}
-                    className="px-4 py-2 bg-[#1A2235] hover:bg-[#283244] rounded-lg text-sm transition-colors">
+                    className="px-4 py-2 bg-[#273456] hover:bg-[#33406A] rounded-lg text-sm transition-colors">
                     Cancel
                   </button>
                 )}
@@ -547,43 +637,43 @@ export default function AdminPanel({ onLogout }: Props) {
             </div>
 
             {loading ? (
-              <div className="text-center py-10 text-[#8893A5]">Loading channels...</div>
+              <div className="text-center py-10 text-[#A7B1CC]">Loading channels...</div>
             ) : (
               <div className="space-y-2">
                 {channels.map((ch) => (
-                  <div key={ch.id} className="bg-[#0D1220] border border-[#1A2235] rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-16 h-10 bg-[#131A2B] rounded-lg overflow-hidden flex-shrink-0">
+                  <div key={ch.id} className="bg-[#111A35] border border-[#273456] rounded-xl p-4 flex items-center gap-4">
+                    <div className="w-16 h-10 bg-[#16213F] rounded-lg overflow-hidden flex-shrink-0">
                       {ch.iconUrl ? (
                         <img src={ch.iconUrl} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[#6B7280] text-lg">📺</div>
+                        <div className="w-full h-full flex items-center justify-center text-[#75819E] text-lg">📺</div>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-bold truncate">{ch.name}</p>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ch.linkType === 'DRM' ? 'bg-yellow-600/30 text-[#FFD400]' : ch.linkType === 'DASH' ? 'bg-blue-600/30 text-blue-400' : 'bg-[#16A34A]/30 text-[#22C55E]'}`}>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ch.linkType === 'DRM' ? 'bg-yellow-600/30 text-[#713BFF]' : ch.linkType === 'DASH' ? 'bg-blue-600/30 text-blue-400' : 'bg-[#10D994]/30 text-[#10D994]'}`}>
                           {ch.linkType}
                         </span>
-                        {ch.requiresPayment && <span className="text-[10px] font-bold bg-[#E50914]/30 text-[#FF6B72] px-1.5 py-0.5 rounded">PAID</span>}
-                        {!ch.isActive && <span className="text-[10px] font-bold bg-[#283244]/30 text-[#8893A5] px-1.5 py-0.5 rounded">INACTIVE</span>}
+                        {ch.requiresPayment && <span className="text-[10px] font-bold bg-[#713BFF]/30 text-[#FF4D65] px-1.5 py-0.5 rounded">PAID</span>}
+                        {!ch.isActive && <span className="text-[10px] font-bold bg-[#33406A]/30 text-[#A7B1CC] px-1.5 py-0.5 rounded">INACTIVE</span>}
                         {ch.hidden && <span className="text-[10px] font-bold bg-purple-600/30 text-purple-400 px-1.5 py-0.5 rounded">HIDDEN</span>}
                         {ch.nativeHls && <span className="text-[10px] font-bold bg-cyan-600/30 text-cyan-300 px-1.5 py-0.5 rounded">NATIVE</span>}
                       </div>
-                      <p className="text-[11px] text-[#8893A5] mt-0.5 truncate">{ch.streamUrl}</p>
-                      <p className="text-[10px] text-[#6B7280] mt-0.5">{ch.category} · Order: {ch.order}</p>
+                      <p className="text-[11px] text-[#A7B1CC] mt-0.5 truncate">{ch.streamUrl}</p>
+                      <p className="text-[10px] text-[#75819E] mt-0.5">{ch.category} · Order: {ch.order}</p>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
                       {ch.id?.startsWith('clver_') ? (
-                        <span className="px-2 py-1.5 text-[10px] font-semibold text-[#8893A5]">API channel</span>
+                        <span className="px-2 py-1.5 text-[10px] font-semibold text-[#A7B1CC]">API channel</span>
                       ) : (
                         <>
                           <button onClick={() => startEdit(ch)}
-                            className="px-3 py-1.5 bg-[#131A2B] hover:bg-[#1A2235] rounded-lg text-xs transition-colors">
+                            className="px-3 py-1.5 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs transition-colors">
                             Edit
                           </button>
                           <button onClick={() => handleDelete(ch.id!)}
-                            className="px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-[#FF6B72] rounded-lg text-xs transition-colors">
+                            className="px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-[#FF4D65] rounded-lg text-xs transition-colors">
                             Delete
                           </button>
                         </>
@@ -598,15 +688,15 @@ export default function AdminPanel({ onLogout }: Props) {
 
         {activeTab === 'api' && (
           <>
-            <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6 mb-6">
+            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6 mb-6">
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
                   <h2 className="text-lg font-bold flex items-center gap-2">
-                    <div className={`w-2.5 h-2.5 rounded-full ${apiCatalog ? 'bg-green-500' : 'bg-[#283244]'}`} />
+                    <div className={`w-2.5 h-2.5 rounded-full ${apiCatalog ? 'bg-green-500' : 'bg-[#33406A]'}`} />
                     API Source
                   </h2>
-                  <p className="text-xs text-[#8893A5] mt-1">
-                    Fetch the live channel catalog from <span className="font-mono text-[#8893A5]">{CLVER_BASE}</span>.
+                  <p className="text-xs text-[#A7B1CC] mt-1">
+                    Fetch the live channel catalog from <span className="font-mono text-[#A7B1CC]">{CLVER_BASE}</span>.
                     If the API returns OK, its channels are listed below.
                   </p>
                 </div>
@@ -618,18 +708,18 @@ export default function AdminPanel({ onLogout }: Props) {
                   value={apiKey}
                   onChange={(e) => setApiKeyState(e.target.value)}
                   placeholder="Paste API key (dev_pub_...)"
-                  className="flex-1 bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-[#6B7280]"
+                  className="flex-1 bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-500/50 placeholder-[#75819E]"
                 />
                 <button
                   onClick={loadApiChannels}
                   disabled={apiLoading}
-                  className="px-4 py-2 bg-[#E50914] hover:bg-[#C40812] disabled:opacity-60 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="px-4 py-2 bg-[#713BFF] hover:bg-[#875CFF] disabled:opacity-60 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
                 >
                   {apiLoading ? 'Connecting...' : 'Load API Channels'}
                 </button>
                 <button
                   onClick={() => { setApiKeyState(CLVER_DEFAULT_KEY); setClverKey(CLVER_DEFAULT_KEY) }}
-                  className="px-3 py-2 bg-[#131A2B] hover:bg-[#1A2235] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
+                  className="px-3 py-2 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap"
                   title="Use the default developer key"
                 >
                   Use Default
@@ -637,7 +727,7 @@ export default function AdminPanel({ onLogout }: Props) {
               </div>
 
               {apiError && (
-                <div className="mt-4 bg-red-900/40 border border-red-700 rounded-xl p-3 text-sm text-[#FF8A90]">
+                <div className="mt-4 bg-red-900/40 border border-red-700 rounded-xl p-3 text-sm text-[#FF4D65]">
                   {apiError}
                 </div>
               )}
@@ -648,14 +738,14 @@ export default function AdminPanel({ onLogout }: Props) {
               )}
 
               {apiCatalog && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#8893A5]">
-                  <span className="bg-[#131A2B] rounded-lg px-2.5 py-1.5">
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#A7B1CC]">
+                  <span className="bg-[#16213F] rounded-lg px-2.5 py-1.5">
                     Developer: <span className="text-white font-semibold">{apiCatalog.developer?.name || 'unknown'}</span>
                   </span>
-                  <span className={`rounded-lg px-2.5 py-1.5 ${apiCatalog.developer?.status === 'active' ? 'bg-[#16A34A]/20 text-[#22C55E]' : 'bg-yellow-600/20 text-[#FFD400]'}`}>
+                  <span className={`rounded-lg px-2.5 py-1.5 ${apiCatalog.developer?.status === 'active' ? 'bg-[#10D994]/20 text-[#10D994]' : 'bg-yellow-600/20 text-[#713BFF]'}`}>
                     {apiCatalog.developer?.status || 'unknown'}
                   </span>
-                  <span className="bg-[#131A2B] rounded-lg px-2.5 py-1.5">
+                  <span className="bg-[#16213F] rounded-lg px-2.5 py-1.5">
                     Total: <span className="text-white font-semibold">{apiCatalog.total}</span>
                   </span>
                 </div>
@@ -663,62 +753,62 @@ export default function AdminPanel({ onLogout }: Props) {
             </div>
 
             {apiCatalog && (
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6">
+              <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
                   <div className="flex-1">
                     <h2 className="text-lg font-bold">API Channels</h2>
-                    <p className="text-xs text-[#8893A5] mt-0.5">{filteredApiChannels.length} of {apiChannels.length} shown</p>
+                    <p className="text-xs text-[#A7B1CC] mt-0.5">{filteredApiChannels.length} of {apiChannels.length} shown</p>
                   </div>
                   <input
                     type="text"
                     value={apiSearch}
                     onChange={(e) => setApiSearch(e.target.value)}
                     placeholder="Search API channels..."
-                    className="bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50 placeholder-[#6B7280]"
+                    className="bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50 placeholder-[#75819E]"
                   />
                   <select
                     value={apiCategory}
                     onChange={(e) => setApiCategory(e.target.value)}
-                    className="bg-[#131A2B] border border-[#1A2235] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50"
+                    className="bg-[#16213F] border border-[#273456] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500/50"
                   >
                     {apiCategories.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                   <button
                     onClick={importAllApiChannels}
-                    className="px-4 py-2 bg-[#E50914] hover:bg-[#C40812] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
+                    className="px-4 py-2 bg-[#713BFF] hover:bg-[#875CFF] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
                   >
                     Add All ({filteredApiChannels.length})
                   </button>
                 </div>
 
                 {filteredApiChannels.length === 0 ? (
-                  <div className="text-center py-10 text-[#8893A5] text-sm">No API channels match your filter.</div>
+                  <div className="text-center py-10 text-[#A7B1CC] text-sm">No API channels match your filter.</div>
                 ) : (
                   <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
                     {filteredApiChannels.map((ch) => (
-                      <div key={ch.id} className="bg-[#131A2B]/60 border border-[#1A2235] rounded-xl p-3 flex items-center gap-3">
-                        <div className="w-14 h-9 bg-[#131A2B] rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
+                      <div key={ch.id} className="bg-[#16213F]/60 border border-[#273456] rounded-xl p-3 flex items-center gap-3">
+                        <div className="w-14 h-9 bg-[#16213F] rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
                           {ch.logo ? (
                             <img src={ch.logo} alt="" className="w-full h-full object-contain" onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden' }} />
                           ) : (
-                            <span className="text-[#6B7280] text-lg">📺</span>
+                            <span className="text-[#75819E] text-lg">📺</span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <p className="text-sm font-bold truncate">{ch.name}</p>
-                            <span className="text-[10px] font-bold bg-[#1A2235]/60 text-[#C7CDD8] px-1.5 py-0.5 rounded">
+                            <span className="text-[10px] font-bold bg-[#273456]/60 text-[#F8FAFF] px-1.5 py-0.5 rounded">
                               {ch.category}
                             </span>
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ch.type === 'dash' ? 'bg-blue-600/30 text-blue-400' : 'bg-[#16A34A]/30 text-[#22C55E]'}`}>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ch.type === 'dash' ? 'bg-blue-600/30 text-blue-400' : 'bg-[#10D994]/30 text-[#10D994]'}`}>
                               {(ch.type || 'hls').toUpperCase()}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#8893A5] mt-0.5 truncate">{ch.description || ch.stream_endpoint}</p>
+                          <p className="text-[11px] text-[#A7B1CC] mt-0.5 truncate">{ch.description || ch.stream_endpoint}</p>
                         </div>
                         <button
                           onClick={() => importApiChannel(ch)}
-                          className="px-3 py-1.5 bg-[#E50914] hover:bg-[#C40812] rounded-lg text-xs font-semibold transition-colors flex-shrink-0"
+                          className="px-3 py-1.5 bg-[#713BFF] hover:bg-[#875CFF] rounded-lg text-xs font-semibold transition-colors flex-shrink-0"
                         >
                           Add
                         </button>
@@ -734,65 +824,65 @@ export default function AdminPanel({ onLogout }: Props) {
         {activeTab === 'accounts' && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-xl px-5 py-4 flex items-center justify-between">
+              <div className="bg-[#111A35] border border-[#273456] rounded-xl px-5 py-4 flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-medium text-[#8893A5]">Registered Accounts</div>
+                  <div className="text-[11px] font-medium text-[#A7B1CC]">Registered Accounts</div>
                   <div className="mt-1 text-3xl font-bold text-white leading-none">{accountStats.total}</div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#131A2B] text-[#8893A5]"><Users size={18} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#16213F] text-[#A7B1CC]"><Users size={18} /></span>
               </div>
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-xl px-5 py-4 flex items-center justify-between">
+              <div className="bg-[#111A35] border border-[#273456] rounded-xl px-5 py-4 flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-medium text-[#8893A5]">Paid Accounts</div>
-                  <div className="mt-1 text-3xl font-bold text-[#FFD400] leading-none">{accountStats.paid}</div>
+                  <div className="text-[11px] font-medium text-[#A7B1CC]">Paid Accounts</div>
+                  <div className="mt-1 text-3xl font-bold text-[#713BFF] leading-none">{accountStats.paid}</div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#FFD400]/10 text-[#FFD400]"><Tag size={18} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#713BFF]/10 text-[#713BFF]"><Tag size={18} /></span>
               </div>
-              <div className="bg-[#0D1220] border border-[#1A2235] rounded-xl px-5 py-4 flex items-center justify-between">
+              <div className="bg-[#111A35] border border-[#273456] rounded-xl px-5 py-4 flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-medium text-[#8893A5]">Active Subscriptions</div>
-                  <div className="mt-1 text-3xl font-bold text-[#22C55E] leading-none">{accountStats.active}</div>
+                  <div className="text-[11px] font-medium text-[#A7B1CC]">Active Subscriptions</div>
+                  <div className="mt-1 text-3xl font-bold text-[#10D994] leading-none">{accountStats.active}</div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#22C55E]/10 text-[#22C55E]"><KeyRound size={18} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#10D994]/10 text-[#10D994]"><KeyRound size={18} /></span>
               </div>
             </div>
 
-            <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6">
+            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
                 <div className="flex-1">
                   <h2 className="text-lg font-bold">Accounts & Subscriptions</h2>
-                  <p className="text-xs text-[#8893A5] mt-0.5">Every registered user and their payment plan. The admin account is not listed.</p>
+                  <p className="text-xs text-[#A7B1CC] mt-0.5">Every registered user and their payment plan. The admin account is not listed.</p>
                 </div>
                 <div className="flex gap-2">
                   {(['all', 'paid', 'active'] as const).map((filter) => (
                     <button
                       key={filter}
                       onClick={() => setAccountsFilter(filter)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#E50914] text-white' : 'bg-[#131A2B] text-[#8893A5] hover:bg-[#1A2235]'}`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${accountsFilter === filter ? 'bg-[#713BFF] text-white' : 'bg-[#16213F] text-[#A7B1CC] hover:bg-[#273456]'}`}
                     >
                       {filter}
                     </button>
                   ))}
-                  <button onClick={loadAccounts} className="px-3 py-1.5 bg-[#131A2B] hover:bg-[#1A2235] rounded-lg text-xs font-semibold transition-colors">
+                  <button onClick={loadAccounts} className="px-3 py-1.5 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs font-semibold transition-colors">
                     Refresh
                   </button>
                 </div>
               </div>
 
               {accountsError && (
-                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF8A90]">{accountsError}</div>
+                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">{accountsError}</div>
               )}
               {activationMsg && (
                 <div className="bg-green-900/30 border border-green-700/60 rounded-xl p-3 mb-4 text-sm text-green-300">{activationMsg}</div>
               )}
               {activationError && (
-                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF8A90]">{activationError}</div>
+                <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">{activationError}</div>
               )}
 
               {accountsLoading ? (
-                <div className="text-center py-10 text-[#8893A5] text-sm">Loading accounts...</div>
+                <div className="text-center py-10 text-[#A7B1CC] text-sm">Loading accounts...</div>
               ) : filteredAccounts.length === 0 ? (
-                <div className="text-center py-10 text-[#8893A5] text-sm">No accounts to show.</div>
+                <div className="text-center py-10 text-[#A7B1CC] text-sm">No accounts to show.</div>
               ) : (
                 <div className="space-y-2.5">
                   {filteredAccounts.map((account) => {
@@ -801,24 +891,24 @@ export default function AdminPanel({ onLogout }: Props) {
                     const isPending = subStatus === 'PENDING_APPROVAL' || subStatus === 'PENDING'
                     const isCancelled = subStatus === 'CANCELLED'
                     const statusBadge = account.banned
-                      ? { label: 'BANNED', cls: 'bg-[#E50914] text-white' }
+                      ? { label: 'BANNED', cls: 'bg-[#713BFF] text-white' }
                       : account.active
-                        ? { label: 'ACTIVE', cls: 'bg-[#16A34A]/15 text-[#22C55E]' }
+                        ? { label: 'ACTIVE', cls: 'bg-[#10D994]/15 text-[#10D994]' }
                         : isPending
-                          ? { label: 'PENDING', cls: 'bg-[#FFD400]/15 text-[#FFD400]' }
+                          ? { label: 'PENDING', cls: 'bg-[#713BFF]/15 text-[#713BFF]' }
                           : account.subscription
-                            ? { label: isCancelled ? 'CANCELLED' : 'EXPIRED', cls: 'bg-[#E50914]/15 text-[#FF6B72]' }
-                            : { label: 'NO SUBSCRIPTION', cls: 'bg-[#131A2B] text-[#8893A5]' }
+                            ? { label: isCancelled ? 'CANCELLED' : 'EXPIRED', cls: 'bg-[#713BFF]/15 text-[#FF4D65]' }
+                            : { label: 'NO SUBSCRIPTION', cls: 'bg-[#16213F] text-[#A7B1CC]' }
                     return (
-                      <div key={account.uid} className="rounded-xl border border-[#1A2235] bg-[#0D1220] hover:border-[#283244] transition-colors">
+                      <div key={account.uid} className="rounded-xl border border-[#273456] bg-[#111A35] hover:border-[#33406A] transition-colors">
                         <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr_auto] gap-4 p-4 items-start">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="text-sm font-semibold text-white truncate max-w-full">{account.email}</p>
                               <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${statusBadge.cls}`}>{statusBadge.label}</span>
                             </div>
-                            <p className="mt-1 text-xs text-[#8893A5] truncate">{account.name || '—'}</p>
-                            <p className="text-[11px] text-[#6B7280] mt-0.5">Joined {new Date(account.createdAt).toLocaleDateString()}</p>
+                            <p className="mt-1 text-xs text-[#A7B1CC] truncate">{account.name || '—'}</p>
+                            <p className="text-[11px] text-[#75819E] mt-0.5">Joined {new Date(account.createdAt).toLocaleDateString()}</p>
                           </div>
 
                           <div className="min-w-0">
@@ -826,14 +916,14 @@ export default function AdminPanel({ onLogout }: Props) {
                               <>
                                 <p className="text-sm font-semibold text-white">
                                   {PLAN_LABELS[account.subscription.plan] || account.subscription.plan}
-                                  <span className="text-[#8893A5] font-medium"> · TZS {account.subscription.amount.toLocaleString()}</span>
+                                  <span className="text-[#A7B1CC] font-medium"> · TZS {account.subscription.amount.toLocaleString()}</span>
                                 </p>
-                                <p className="text-xs text-[#8893A5] mt-1">{account.subscription.phone || 'No phone'}</p>
-                                <p className="text-xs text-[#8893A5]">{isPending ? 'Awaiting admin approval' : `Expires ${new Date(account.subscription.expiresAt).toLocaleString()}`}</p>
-                                <p className="text-[10px] font-mono text-[#6B7280] truncate">{account.subscription.orderId}</p>
+                                <p className="text-xs text-[#A7B1CC] mt-1">{account.subscription.phone || 'No phone'}</p>
+                                <p className="text-xs text-[#A7B1CC]">{isPending ? 'Awaiting admin approval' : `Expires ${new Date(account.subscription.expiresAt).toLocaleString()}`}</p>
+                                <p className="text-[10px] font-mono text-[#75819E] truncate">{account.subscription.orderId}</p>
                               </>
                             ) : (
-                              <div className="flex items-center h-full min-h-[40px]"><span className="text-xs text-[#6B7280]">No active subscription</span></div>
+                              <div className="flex items-center h-full min-h-[40px]"><span className="text-xs text-[#75819E]">No active subscription</span></div>
                             )}
                           </div>
 
@@ -841,7 +931,7 @@ export default function AdminPanel({ onLogout }: Props) {
                             <select
                               value={selectedPlan}
                               onChange={(e) => setActivationPlans((prev) => ({ ...prev, [account.email]: e.target.value as 'day' | 'week' | 'month' }))}
-                              className="w-full lg:w-40 bg-[#131A2B] border border-[#1A2235] rounded-lg px-2.5 py-2 text-xs text-[#C7CDD8] focus:outline-none focus:border-[#FFD400]"
+                              className="w-full lg:w-40 bg-[#16213F] border border-[#273456] rounded-lg px-2.5 py-2 text-xs text-[#F8FAFF] focus:outline-none focus:border-[#713BFF]"
                             >
                               <option value="day">1 Day · TZS 1,000</option>
                               <option value="week">1 Week · TZS 3,000</option>
@@ -851,7 +941,7 @@ export default function AdminPanel({ onLogout }: Props) {
                               <button
                                 onClick={() => handleActivate(account.email)}
                                 disabled={activatingEmail === account.email}
-                                className="px-3 py-2 bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 rounded-lg text-xs font-semibold text-white transition-colors"
+                                className="px-3 py-2 bg-[#10D994] hover:bg-[#15803D] disabled:opacity-60 rounded-lg text-xs font-semibold text-white transition-colors"
                               >
                                 {activatingEmail === account.email ? 'Working...' : account.active ? 'Extend / Confirm' : isPending ? 'Confirm payment' : 'Activate'}
                               </button>
@@ -859,7 +949,7 @@ export default function AdminPanel({ onLogout }: Props) {
                                 <button
                                   onClick={() => handleDeactivate(account.email)}
                                   disabled={activatingEmail === account.email}
-                                  className="px-3 py-2 bg-[#E50914]/15 hover:bg-[#E50914]/30 disabled:opacity-60 text-[#FF6B72] rounded-lg text-xs font-semibold transition-colors"
+                                  className="px-3 py-2 bg-[#713BFF]/15 hover:bg-[#713BFF]/30 disabled:opacity-60 text-[#FF4D65] rounded-lg text-xs font-semibold transition-colors"
                                 >
                                   Deactivate
                                 </button>
@@ -869,8 +959,8 @@ export default function AdminPanel({ onLogout }: Props) {
                                 disabled={banningEmail === account.email}
                                 className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 ${
                                   account.banned
-                                    ? 'bg-[#16A34A]/15 text-[#22C55E] hover:bg-[#16A34A]/30'
-                                    : 'bg-[#131A2B] text-[#8893A5] hover:bg-[#1A2235] hover:text-[#FF6B72]'
+                                    ? 'bg-[#10D994]/15 text-[#10D994] hover:bg-[#10D994]/30'
+                                    : 'bg-[#16213F] text-[#A7B1CC] hover:bg-[#273456] hover:text-[#FF4D65]'
                                 }`}
                               >
                                 {banningEmail === account.email ? 'Working...' : account.banned ? 'Unban user' : 'Ban user'}
@@ -889,20 +979,20 @@ export default function AdminPanel({ onLogout }: Props) {
 
         {activeTab === 'pricing' && (
           <>
-            <div className="bg-[#0D1220] border border-[#1A2235] rounded-2xl p-6">
+            <div className="bg-[#111A35] border border-[#273456] rounded-2xl p-6">
               <div className="flex items-start justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-white">Subscription Pricing &amp; Offers</h2>
-                  <p className="text-xs text-[#8893A5] mt-1">Set the price for each plan. If an offer price is set, customers pay the offer price and the original is shown struck through.</p>
+                  <p className="text-xs text-[#A7B1CC] mt-1">Set the price for each plan. If an offer price is set, customers pay the offer price and the original is shown struck through.</p>
                 </div>
-                <button onClick={loadPricing} className="px-3 py-1.5 bg-[#131A2B] hover:bg-[#1A2235] rounded-lg text-xs font-semibold text-[#8893A5] transition-colors">Refresh</button>
+                <button onClick={loadPricing} className="px-3 py-1.5 bg-[#16213F] hover:bg-[#273456] rounded-lg text-xs font-semibold text-[#A7B1CC] transition-colors">Refresh</button>
               </div>
 
-              {pricingError && <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF8A90]">{pricingError}</div>}
+              {pricingError && <div className="bg-red-900/40 border border-red-700 rounded-xl p-3 mb-4 text-sm text-[#FF4D65]">{pricingError}</div>}
               {pricingMsg && <div className="bg-green-900/30 border border-green-700/60 rounded-xl p-3 mb-4 text-sm text-green-300">{pricingMsg}</div>}
 
               {pricingLoading ? (
-                <div className="text-center py-10 text-[#8893A5] text-sm">Loading pricing...</div>
+                <div className="text-center py-10 text-[#A7B1CC] text-sm">Loading pricing...</div>
               ) : (
                 <div className="space-y-3">
                   {(['day', 'week', 'month'] as const).map((key) => {
@@ -910,23 +1000,23 @@ export default function AdminPanel({ onLogout }: Props) {
                     if (!p) return null
                     const effective = p.offer && p.offer > 0 ? p.offer : p.amount
                     return (
-                      <div key={key} className="bg-[#131A2B] border border-[#1A2235] rounded-xl p-4 flex flex-col sm:flex-row sm:items-end gap-4">
+                      <div key={key} className="bg-[#16213F] border border-[#273456] rounded-xl p-4 flex flex-col sm:flex-row sm:items-end gap-4">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-white">{p.label}</p>
-                          <p className="text-[11px] text-[#8893A5]">{p.days} day{p.days === 1 ? '' : 's'} · Customer pays TZS {effective.toLocaleString()}</p>
+                          <p className="text-[11px] text-[#A7B1CC]">{p.days} day{p.days === 1 ? '' : 's'} · Customer pays TZS {effective.toLocaleString()}</p>
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-semibold text-[#8893A5]">Price (TZS)</label>
+                          <label className="text-[11px] font-semibold text-[#A7B1CC]">Price (TZS)</label>
                           <input type="number" min={1} value={p.amount}
                             onChange={(e) => updatePricing(key, 'amount', Number(e.target.value))}
-                            className="w-32 bg-[#0D1220] border border-[#1A2235] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#FFD400]" />
+                            className="w-32 bg-[#111A35] border border-[#273456] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#713BFF]" />
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-[11px] font-semibold text-[#8893A5]">Offer price (TZS)</label>
+                          <label className="text-[11px] font-semibold text-[#A7B1CC]">Offer price (TZS)</label>
                           <input type="number" min={1} value={p.offer ?? ''}
                             placeholder="No offer"
                             onChange={(e) => updatePricing(key, 'offer', e.target.value === '' ? null : Number(e.target.value))}
-                            className="w-32 bg-[#0D1220] border border-[#1A2235] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#FFD400] placeholder-[#6B7280]" />
+                            className="w-32 bg-[#111A35] border border-[#273456] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#713BFF] placeholder-[#75819E]" />
                         </div>
                       </div>
                     )
@@ -936,18 +1026,19 @@ export default function AdminPanel({ onLogout }: Props) {
 
               <div className="flex items-center gap-3 mt-5">
                 <button onClick={handleSavePricing} disabled={pricingSaving}
-                  className="px-5 py-2.5 bg-[#FFD400] hover:brightness-110 disabled:opacity-60 rounded-xl text-sm font-bold text-[#05070D] transition-all">
+                  className="px-5 py-2.5 bg-[#713BFF] hover:brightness-110 disabled:opacity-60 rounded-xl text-sm font-bold text-[#070B18] transition-all">
                   {pricingSaving ? 'Saving...' : 'Save Pricing & Offers'}
                 </button>
                 <button onClick={() => { if (confirm('Clear all offer prices?')) setPricingPlans((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, offer: null }]))) }}
-                  className="px-4 py-2.5 bg-[#131A2B] hover:bg-[#1A2235] rounded-xl text-sm font-semibold text-[#8893A5] transition-colors">
+                  className="px-4 py-2.5 bg-[#16213F] hover:bg-[#273456] rounded-xl text-sm font-semibold text-[#A7B1CC] transition-colors">
                   Clear Offers
                 </button>
               </div>
             </div>
           </>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   )
 }
